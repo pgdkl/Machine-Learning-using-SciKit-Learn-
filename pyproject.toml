@@ -1,0 +1,16 @@
+[project]
+name = "titanic-ml"
+version = "0.2.0"
+description = "Reproducible Titanic survival prediction package built with scikit-learn"
+requires-python = ">=3.10"
+dependencies = [
+    "pandas>=1.5",
+    "numpy>=1.23",
+    "scikit-learn>=1.2",
+    "joblib>=1.2",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+addopts = "-q"
