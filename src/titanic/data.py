@@ -74,3 +74,32 @@ def validate_schema(df):
             'Missing required columns: ' + ', '.join(missing)
         )
     return True
+
+
+def load_data(path=DATA_PATH):
+    """Load the passenger CSV and validate its schema.
+
+    Blank fields are read as ``NaN`` (pandas default) to mirror the raw file.
+    Column names are stripped of surrounding whitespace before validation.
+
+    Parameters
+    ----------
+    path : str or pathlib.Path, optional
+        Location of the CSV file. Defaults to ``DATA_PATH``.
+
+    Returns
+    -------
+    pandas.DataFrame
+        Loaded passenger data.
+
+    Raises
+    ------
+    FileNotFoundError
+        If the CSV file does not exist.
+    DataValidationError
+        If the loaded data does not match the expected schema.
+    """
+    df = pd.read_csv(path)
+    df.columns = [str(column).strip() for column in df.columns]
+    validate_schema(df)
+    return df
