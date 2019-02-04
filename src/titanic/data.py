@@ -103,3 +103,34 @@ def load_data(path=DATA_PATH):
     df.columns = [str(column).strip() for column in df.columns]
     validate_schema(df)
     return df
+
+
+def dataset_overview(df=None):
+    """Summarise the Titanic dataset.
+
+    Parameters
+    ----------
+    df : pandas.DataFrame, optional
+        Passenger data. When omitted the bundled dataset is loaded.
+
+    Returns
+    -------
+    dict
+        Summary statistics including row counts, survival totals and rate.
+    """
+    if df is None:
+        df = load_data()
+    validate_schema(df)
+
+    rows = int(len(df))
+    survived = int(df['Survived'].sum())
+    died = rows - survived
+    survival_rate = round(float(df['Survived'].mean()), 4)
+
+    return {
+        'rows': rows,
+        'columns': list(df.columns),
+        'survived': survived,
+        'died': died,
+        'survival_rate': survival_rate,
+    }
