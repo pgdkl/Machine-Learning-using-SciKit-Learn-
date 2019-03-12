@@ -5,34 +5,34 @@ from pathlib import Path
 import pandas as pd
 from sklearn.model_selection import train_test_split
 
-DATA_PATH = Path(__file__).resolve().parents[2] / 'passengerdetails.csv'
+DATA_PATH = Path(__file__).resolve().parents[2] / "passengerdetails.csv"
 
 EXPECTED_COLUMNS = [
-    'PassengerId',
-    'Survived',
-    'Pclass',
-    'Name',
-    'Sex',
-    'Age',
-    'SibSp',
-    'Parch',
-    'Ticket',
-    'Fare',
-    'Cabin',
-    'Embarked',
+    "PassengerId",
+    "Survived",
+    "Pclass",
+    "Name",
+    "Sex",
+    "Age",
+    "SibSp",
+    "Parch",
+    "Ticket",
+    "Fare",
+    "Cabin",
+    "Embarked",
 ]
 
 RAW_FEATURES = [
-    'Pclass',
-    'Name',
-    'Sex',
-    'Age',
-    'SibSp',
-    'Parch',
-    'Ticket',
-    'Fare',
-    'Cabin',
-    'Embarked',
+    "Pclass",
+    "Name",
+    "Sex",
+    "Age",
+    "SibSp",
+    "Parch",
+    "Ticket",
+    "Fare",
+    "Cabin",
+    "Embarked",
 ]
 
 
@@ -60,19 +60,17 @@ def validate_schema(df):
         columns. The message lists every missing column.
     """
     if df is None:
-        raise DataValidationError('DataFrame is None; expected Titanic passenger data')
+        raise DataValidationError("DataFrame is None; expected Titanic passenger data")
     if not isinstance(df, pd.DataFrame):
         raise DataValidationError(
-            f'Expected a pandas DataFrame, got {type(df).__name__}'
+            f"Expected a pandas DataFrame, got {type(df).__name__}"
         )
     if df.empty:
-        raise DataValidationError('DataFrame is empty; expected Titanic passenger data')
+        raise DataValidationError("DataFrame is empty; expected Titanic passenger data")
 
     missing = [column for column in EXPECTED_COLUMNS if column not in df.columns]
     if missing:
-        raise DataValidationError(
-            'Missing required columns: ' + ', '.join(missing)
-        )
+        raise DataValidationError("Missing required columns: " + ", ".join(missing))
     return True
 
 
@@ -123,14 +121,23 @@ def dataset_overview(df=None):
     validate_schema(df)
 
     rows = int(len(df))
-    survived = int(df['Survived'].sum())
+    survived = int(df["Survived"].sum())
     died = rows - survived
-    survival_rate = round(float(df['Survived'].mean()), 4)
+    survival_rate = round(float(df["Survived"].mean()), 4)
+
+    missing_counts = {}
+    missing_percent = {}
+    for column in EXPECTED_COLUMNS:
+        missing = int(df[column].isna().sum())
+        missing_counts[column] = missing
+        missing_percent[column] = round(missing / rows * 100, 2) if rows else 0.0
 
     return {
-        'rows': rows,
-        'columns': list(df.columns),
-        'survived': survived,
-        'died': died,
-        'survival_rate': survival_rate,
+        "rows": rows,
+        "columns": list(df.columns),
+        "survived": survived,
+        "died": died,
+        "survival_rate": survival_rate,
+        "missing_counts": missing_counts,
+        "missing_percent": missing_percent,
     }
