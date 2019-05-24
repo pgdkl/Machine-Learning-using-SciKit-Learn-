@@ -132,6 +132,18 @@ def dataset_overview(df=None):
         missing_counts[column] = missing
         missing_percent[column] = round(missing / rows * 100, 2) if rows else 0.0
 
+    class_counts = {
+        int(pclass): int(count)
+        for pclass, count in df["Pclass"].dropna().value_counts().sort_index().items()
+    }
+    sex_counts = {
+        str(sex): int(count) for sex, count in df["Sex"].dropna().value_counts().items()
+    }
+    embarked_counts = {
+        str(port): int(count)
+        for port, count in df["Embarked"].dropna().value_counts().items()
+    }
+
     return {
         "rows": rows,
         "columns": list(df.columns),
@@ -140,4 +152,55 @@ def dataset_overview(df=None):
         "survival_rate": survival_rate,
         "missing_counts": missing_counts,
         "missing_percent": missing_percent,
+        "class_counts": class_counts,
+        "sex_counts": sex_counts,
+        "embarked_counts": embarked_counts,
     }
+
+
+def survival_by(df, column):
+    """Compute survival counts and rates grouped by ``column``.
+
+    Parameters
+    ----------
+    df : pandas.DataFrame
+        Passenger data containing ``Survived`` and ``column``.
+    column : str
+        Column to group by. Missing values are kept as their own group.
+
+    Returns
+    -------
+    pandas.DataFrame
+        Columns ``[column, 'count', 'survived', 'survival_rate']`` sorted by
+        survival rate descending, then by the grouping column.
+
+    Raises
+    ------
+    DataValidationError
+        If ``df`` is invalid or ``column`` is not present.
+    """
+    if df is None or not isinstance(df, pd.DataFrame):
+        raise DataValidationError("Expected a pandas DataFrame with survival data")
+    if column not in df.columns:
+        raise DataValidationError(f"Column '{column}' not found in dataset")
+    if "Survived" not in df.columns:
+        raise DataValidationError("Missing required columns: Survived")
+
+    grouped = (
+        df.groupby(column, dropna=False)
+        .agg(
+            count=("Survived", "size"),
+            survived=("Survived", "sum"),
+            survival_rate=("Survived", "mean"),
+        )
+        .reset_index()
+    )
+    grouped["count"] = grouped["count"].astype(int)
+    grouped["survived"] = grouped["survived"].fillna(0).astype(int)
+    grouped["survival_rate"] = grouped["survival_rate"].round(4)
+    grouped = grouped.sort_values(
+        by=["survival_rate", column],
+        ascending=[False, True],
+        kind="mergesort",
+    ).reset_index(drop=True)
+    return grouped[[column, "count", "survived", "survival_rate"]]
