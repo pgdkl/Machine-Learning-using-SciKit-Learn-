@@ -204,3 +204,47 @@ def survival_by(df, column):
         kind="mergesort",
     ).reset_index(drop=True)
     return grouped[[column, "count", "survived", "survival_rate"]]
+
+
+def split_features_target(df, target="Survived", features=None):
+    """Separate raw passenger features from the survival target.
+
+    Parameters
+    ----------
+    df : pandas.DataFrame
+        Passenger dataset.
+    target : str, optional
+        Name of the target column. Defaults to ``'Survived'``.
+    features : list of str, optional
+        Feature columns to keep. Defaults to ``RAW_FEATURES``.
+
+    Returns
+    -------
+    tuple of (pandas.DataFrame, pandas.Series)
+        Feature frame ``X`` and integer target series ``y``.
+
+    Raises
+    ------
+    DataValidationError
+        If ``df`` is invalid or any requested column is missing.
+    """
+    if df is None or not isinstance(df, pd.DataFrame):
+        raise DataValidationError("Expected a pandas DataFrame")
+    if features is None:
+        features = list(RAW_FEATURES)
+    elif isinstance(features, str):
+        features = [features]
+    else:
+        features = list(features)
+
+    required = list(features)
+    if target not in required:
+        required.append(target)
+    missing = [column for column in required if column not in df.columns]
+    if missing:
+        raise DataValidationError("Missing required columns: " + ", ".join(missing))
+
+    X = df[features].copy()
+    y = df[target].astype(int).copy()
+    return X, y
+
