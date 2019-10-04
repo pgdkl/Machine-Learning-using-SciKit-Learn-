@@ -247,4 +247,33 @@ def split_features_target(df, target="Survived", features=None):
     X = df[features].copy()
     y = df[target].astype(int).copy()
     return X, y
+def make_train_test_split(X, y, test_size=0.2, random_state=42, stratify=True):
+    """Split features and target into stratified train and test sets.
 
+    Parameters
+    ----------
+    X : pandas.DataFrame
+        Feature matrix.
+    y : pandas.Series
+        Target labels.
+    test_size : float, optional
+        Fraction of rows reserved for testing. Defaults to ``0.2``.
+    random_state : int, optional
+        Seed for reproducible shuffling. Defaults to ``42``.
+    stratify : bool, optional
+        When ``True`` (default), preserve the target class proportions.
+
+    Returns
+    -------
+    tuple
+        ``X_train, X_test, y_train, y_test`` from
+        :func:`sklearn.model_selection.train_test_split`.
+    """
+    stratify_values = y if stratify else None
+    return train_test_split(
+        X,
+        y,
+        test_size=test_size,
+        random_state=random_state,
+        stratify=stratify_values,
+    )
