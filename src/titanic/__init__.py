@@ -4,4 +4,30 @@ The package exposes data loading and validation helpers, feature engineering
 utilities and the model registry used across the project.
 """
 
-__version__ = '0.2.0'
+__version__ = "0.2.0"
+
+from .data import (
+    DATA_PATH,
+    EXPECTED_COLUMNS,
+    RAW_FEATURES,
+    DataValidationError,
+    dataset_overview,
+    load_data,
+    make_train_test_split,
+    split_features_target,
+    survival_by,
+    validate_schema,
+)
+
+__all__ = [
+    "DATA_PATH",
+    "EXPECTED_COLUMNS",
+    "RAW_FEATURES",
+    "DataValidationError",
+    "dataset_overview",
+    "load_data",
+    "make_train_test_split",
+    "split_features_target",
+    "survival_by",
+    "validate_schema",
+]
