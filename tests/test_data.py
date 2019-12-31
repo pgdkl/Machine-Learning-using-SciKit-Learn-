@@ -44,3 +44,41 @@ def test_validate_schema_lists_missing_columns(df):
 def test_validate_schema_rejects_non_dataframe():
     with pytest.raises(DataValidationError):
         validate_schema([1, 2, 3])
+
+
+def test_load_data_reads_bundled_csv():
+    loaded = load_data()
+    assert loaded.shape == (891, 12)
+    assert list(loaded.columns) == EXPECTED_COLUMNS
+    assert DATA_PATH.name == "passengerdetails.csv"
+    assert DATA_PATH.exists()
+
+
+def test_load_data_keeps_blank_fields_as_nan(df):
+    assert df["Age"].isna().sum() == 177
+    assert df["Cabin"].isna().sum() == 687
+    assert df["Embarked"].isna().sum() == 2
+
+
+def test_load_data_strips_column_whitespace(tmp_path):
+    csv_path = tmp_path / "passengers.csv"
+    rows = [
+        "PassengerId, Survived ,Pclass,Name,Sex,Age,SibSp,Parch,Ticket,Fare,Cabin,Embarked",
+        '1,1,1,"Test, Mrs. A",female,30,1,0,T1,50.0,C1,C',
+    ]
+    csv_path.write_text("\n".join(rows) + "\n")
+    loaded = load_data(csv_path)
+    assert list(loaded.columns) == EXPECTED_COLUMNS
+    assert loaded.loc[0, "Survived"] == 1
+
+
+def test_load_data_missing_file_raises(tmp_path):
+    with pytest.raises(FileNotFoundError):
+        load_data(tmp_path / "missing.csv")
+
+
+def test_load_data_rejects_invalid_columns(tmp_path):
+    csv_path = tmp_path / "broken.csv"
+    csv_path.write_text("PassengerId,Survived\n1,1\n")
+    with pytest.raises(DataValidationError):
+        load_data(csv_path)
