@@ -82,3 +82,28 @@ def test_load_data_rejects_invalid_columns(tmp_path):
     csv_path.write_text("PassengerId,Survived\n1,1\n")
     with pytest.raises(DataValidationError):
         load_data(csv_path)
+
+
+def test_dataset_overview_totals():
+    overview = dataset_overview()
+    assert overview["rows"] == 891
+    assert overview["columns"] == EXPECTED_COLUMNS
+    assert overview["survived"] == 342
+    assert overview["died"] == 549
+    assert overview["survival_rate"] == pytest.approx(0.3838, abs=1e-4)
+    assert overview["survived"] + overview["died"] == overview["rows"]
+
+
+def test_dataset_overview_categories(df):
+    overview = dataset_overview(df)
+    assert overview["class_counts"] == {1: 216, 2: 184, 3: 491}
+    assert overview["sex_counts"] == {"male": 577, "female": 314}
+    assert overview["embarked_counts"] == {"S": 644, "C": 168, "Q": 77}
+    assert all(isinstance(key, int) for key in overview["class_counts"])
+    assert "nan" not in overview["embarked_counts"]
+    assert int(df["Embarked"].isna().sum()) == 2
+
+
+def test_dataset_overview_rejects_bad_dataframe():
+    with pytest.raises(DataValidationError):
+        dataset_overview(pd.DataFrame({"Survived": [0, 1]}))
