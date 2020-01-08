@@ -107,3 +107,25 @@ def test_dataset_overview_categories(df):
 def test_dataset_overview_rejects_bad_dataframe():
     with pytest.raises(DataValidationError):
         dataset_overview(pd.DataFrame({"Survived": [0, 1]}))
+
+
+def test_dataset_overview_missing_counts():
+    overview = dataset_overview()
+    counts = overview["missing_counts"]
+    assert set(counts) == set(EXPECTED_COLUMNS)
+    assert counts["Age"] == 177
+    assert counts["Cabin"] == 687
+    assert counts["Embarked"] == 2
+    assert counts["PassengerId"] == 0
+    assert sum(counts.values()) == 177 + 687 + 2
+    assert all(isinstance(value, int) for value in counts.values())
+
+
+def test_dataset_overview_missing_percentages():
+    overview = dataset_overview()
+    pct = overview["missing_percent"]
+    assert pct["Age"] == pytest.approx(19.87, abs=0.01)
+    assert pct["Cabin"] == pytest.approx(77.1, abs=0.01)
+    assert pct["Embarked"] == pytest.approx(0.22, abs=0.01)
+    assert pct["Name"] == 0.0
+    assert all(isinstance(value, float) for value in pct.values())
