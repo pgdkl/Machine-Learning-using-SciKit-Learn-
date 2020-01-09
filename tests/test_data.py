@@ -129,3 +129,23 @@ def test_dataset_overview_missing_percentages():
     assert pct["Embarked"] == pytest.approx(0.22, abs=0.01)
     assert pct["Name"] == 0.0
     assert all(isinstance(value, float) for value in pct.values())
+
+
+def test_survival_by_sex(df):
+    result = survival_by(df, "Sex")
+    assert list(result.columns) == ["Sex", "count", "survived", "survival_rate"]
+    assert result["count"].sum() == 891
+    rates = dict(zip(result["Sex"], result["survival_rate"]))
+    assert rates["female"] == pytest.approx(0.742, abs=0.002)
+    assert rates["male"] == pytest.approx(0.1889, abs=0.002)
+    assert result["survival_rate"].is_monotonic_decreasing
+
+
+def test_survival_by_class(df):
+    result = survival_by(df, "Pclass")
+    assert result["Pclass"].tolist() == [1, 2, 3]
+    rates = dict(zip(result["Pclass"], result["survival_rate"]))
+    assert rates[1] == pytest.approx(0.6296, abs=0.002)
+    assert rates[2] == pytest.approx(0.4728, abs=0.002)
+    assert rates[3] == pytest.approx(0.2424, abs=0.002)
+    assert result["survived"].tolist() == [136, 87, 119]
