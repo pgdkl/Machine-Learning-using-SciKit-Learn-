@@ -149,3 +149,22 @@ def test_survival_by_class(df):
     assert rates[2] == pytest.approx(0.4728, abs=0.002)
     assert rates[3] == pytest.approx(0.2424, abs=0.002)
     assert result["survived"].tolist() == [136, 87, 119]
+
+
+def test_survival_by_keeps_missing_group(df):
+    result = survival_by(df, "Embarked")
+    assert len(result) == 4
+    assert result["count"].sum() == 891
+    missing_rows = result[result["Embarked"].isna()]
+    assert missing_rows["count"].iloc[0] == 2
+    assert missing_rows["survived"].iloc[0] == 2
+
+
+def test_survival_by_missing_column(df):
+    with pytest.raises(DataValidationError, match="NoSuchColumn"):
+        survival_by(df, "NoSuchColumn")
+
+
+def test_survival_by_invalid_dataframe():
+    with pytest.raises(DataValidationError):
+        survival_by(None, "Sex")
