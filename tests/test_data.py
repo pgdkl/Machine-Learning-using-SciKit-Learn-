@@ -168,3 +168,31 @@ def test_survival_by_missing_column(df):
 def test_survival_by_invalid_dataframe():
     with pytest.raises(DataValidationError):
         survival_by(None, "Sex")
+
+
+def test_split_features_target_defaults(df):
+    X, y = split_features_target(df)
+    assert isinstance(X, pd.DataFrame)
+    assert isinstance(y, pd.Series)
+    assert X.shape == (891, len(RAW_FEATURES))
+    assert list(X.columns) == RAW_FEATURES
+    assert len(y) == 891
+    assert y.name == "Survived"
+    assert pd.api.types.is_integer_dtype(y)
+    assert set(y.unique()) == {0, 1}
+    assert int(y.sum()) == 342
+
+
+def test_split_features_target_custom_features(df):
+    X, y = split_features_target(df, features=["Pclass", "Sex"], target="Survived")
+    assert list(X.columns) == ["Pclass", "Sex"]
+    assert len(y) == 891
+
+
+def test_split_features_target_missing_columns(df):
+    with pytest.raises(DataValidationError, match="NotAColumn"):
+        split_features_target(df, features=["Pclass", "NotAColumn"])
+    with pytest.raises(DataValidationError, match="MissingTarget"):
+        split_features_target(df, target="MissingTarget")
+    with pytest.raises(DataValidationError):
+        split_features_target(None)
