@@ -196,3 +196,32 @@ def test_split_features_target_missing_columns(df):
         split_features_target(df, target="MissingTarget")
     with pytest.raises(DataValidationError):
         split_features_target(None)
+
+
+def test_make_train_test_split_shapes(X_y):
+    X, y = X_y
+    X_train, X_test, y_train, y_test = make_train_test_split(
+        X, y, test_size=0.2, random_state=42
+    )
+    assert len(X_train) == 712
+    assert len(X_test) == 179
+    assert len(y_train) == 712
+    assert len(y_test) == 179
+    assert list(X_train.columns) == RAW_FEATURES
+
+
+def test_make_train_test_split_stratified(X_y):
+    X, y = X_y
+    X_train, X_test, y_train, y_test = make_train_test_split(
+        X, y, random_state=42, stratify=True
+    )
+    assert y_train.mean() == pytest.approx(y.mean(), abs=0.01)
+    assert y_test.mean() == pytest.approx(y.mean(), abs=0.02)
+    assert set(X_train.index).isdisjoint(X_test.index)
+
+
+def test_make_train_test_split_without_stratify(X_y):
+    X, y = X_y
+    split = make_train_test_split(X, y, test_size=0.25, random_state=1, stratify=False)
+    assert len(split[0]) == 668
+    assert len(split[1]) == 223
