@@ -225,3 +225,14 @@ def test_make_train_test_split_without_stratify(X_y):
     split = make_train_test_split(X, y, test_size=0.25, random_state=1, stratify=False)
     assert len(split[0]) == 668
     assert len(split[1]) == 223
+
+
+def test_make_train_test_split_deterministic(X_y):
+    X, y = X_y
+    first = make_train_test_split(X, y, random_state=7)
+    second = make_train_test_split(X, y, random_state=7)
+    other = make_train_test_split(X, y, random_state=13)
+    assert first[0].index.tolist() == second[0].index.tolist()
+    assert first[2].index.tolist() == second[2].index.tolist()
+    assert first[1].index.tolist() == second[1].index.tolist()
+    assert first[0].index.tolist() != other[0].index.tolist()
