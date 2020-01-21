@@ -35,3 +35,17 @@ def test_bundled_csv_survival_facts():
     assert int(frame["Age"].isna().sum()) == 177
     assert int(frame["Cabin"].isna().sum()) == 687
     assert int(frame["Embarked"].isna().sum()) == 2
+
+
+def test_original_notebook_is_valid_json_with_50_cells():
+    notebook_path = REPO_ROOT / "CS2500Project.ipynb"
+    notebook = json.loads(notebook_path.read_text(encoding="utf-8"))
+    assert notebook["nbformat"] == 4
+    assert len(notebook["cells"]) == 50
+
+
+def test_original_repository_files_present():
+    for name in ("passengerdetails.csv", "CS2500Project.ipynb", "README.md"):
+        path = REPO_ROOT / name
+        assert path.is_file(), f"missing {name}"
+        assert path.stat().st_size > 0
