@@ -11,6 +11,7 @@ CATEGORICAL_FEATURES = ["Pclass", "Sex", "Embarked", "Title", "IsAlone"]
 
 _TITLE_PATTERN = re.compile(r"^\s*[^,]+,\s*([^.]+)\.")
 _COMMON_TITLES = {"Mr", "Mrs", "Miss", "Master"}
+_TITLE_ALIASES = {"Mlle": "Miss", "Ms": "Miss", "Mme": "Mrs"}
 
 
 def extract_title(names):
@@ -46,6 +47,7 @@ def extract_title(names):
             titles.append("Rare")
             continue
         title = match.group(1).strip()
+        title = _TITLE_ALIASES.get(title, title)
         titles.append(title if title in _COMMON_TITLES else "Rare")
 
     return pd.Series(titles, index=index, name="Title", dtype=object)
