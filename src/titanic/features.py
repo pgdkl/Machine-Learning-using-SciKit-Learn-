@@ -51,3 +51,46 @@ def extract_title(names):
         titles.append(title if title in _COMMON_TITLES else "Rare")
 
     return pd.Series(titles, index=index, name="Title", dtype=object)
+
+
+_ENGINEERING_REQUIRED = ["Name", "SibSp", "Parch"]
+
+
+def add_engineered_features(df):
+    """Return a copy of ``df`` with engineered passenger features added.
+
+    The input frame is never mutated. New columns are:
+
+    - ``Title``: normalised title parsed from ``Name``.
+    - ``FamilySize``: ``SibSp + Parch + 1`` (missing counts treated as zero).
+
+    Parameters
+    ----------
+    df : pandas.DataFrame
+        Passenger data containing at least ``Name``, ``SibSp`` and ``Parch``.
+
+    Returns
+    -------
+    pandas.DataFrame
+        Copy of ``df`` with the engineered columns appended.
+
+    Raises
+    ------
+    DataValidationError
+        If ``df`` is invalid or required columns are missing.
+    """
+    if df is None or not isinstance(df, pd.DataFrame):
+        raise DataValidationError("Expected a pandas DataFrame for feature engineering")
+
+    missing = [column for column in _ENGINEERING_REQUIRED if column not in df.columns]
+    if missing:
+        raise DataValidationError(
+            "Missing required columns for feature engineering: " + ", ".join(missing)
+        )
+
+    engineered = df.copy()
+    engineered["Title"] = extract_title(engineered["Name"]).to_numpy()
+    sibsp = pd.to_numeric(engineered["SibSp"], errors="coerce").fillna(0)
+    parch = pd.to_numeric(engineered["Parch"], errors="coerce").fillna(0)
+    engineered["FamilySize"] = (sibsp + parch + 1).astype(int)
+    return engineered
