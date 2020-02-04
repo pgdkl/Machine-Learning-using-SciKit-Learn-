@@ -53,7 +53,7 @@ def extract_title(names):
     return pd.Series(titles, index=index, name="Title", dtype=object)
 
 
-_ENGINEERING_REQUIRED = ["Name", "SibSp", "Parch"]
+_ENGINEERING_REQUIRED = ["Name", "SibSp", "Parch", "Fare"]
 
 
 def add_engineered_features(df):
@@ -63,11 +63,14 @@ def add_engineered_features(df):
 
     - ``Title``: normalised title parsed from ``Name``.
     - ``FamilySize``: ``SibSp + Parch + 1`` (missing counts treated as zero).
+    - ``IsAlone``: ``1`` when travelling alone (``FamilySize == 1``), else ``0``.
+    - ``FarePerPerson``: ``Fare / FamilySize``.
 
     Parameters
     ----------
     df : pandas.DataFrame
-        Passenger data containing at least ``Name``, ``SibSp`` and ``Parch``.
+        Passenger data containing at least ``Name``, ``SibSp``, ``Parch``
+        and ``Fare``.
 
     Returns
     -------
@@ -93,4 +96,7 @@ def add_engineered_features(df):
     sibsp = pd.to_numeric(engineered["SibSp"], errors="coerce").fillna(0)
     parch = pd.to_numeric(engineered["Parch"], errors="coerce").fillna(0)
     engineered["FamilySize"] = (sibsp + parch + 1).astype(int)
+    fare = pd.to_numeric(engineered["Fare"], errors="coerce")
+    engineered["IsAlone"] = (engineered["FamilySize"] == 1).astype(int)
+    engineered["FarePerPerson"] = fare / engineered["FamilySize"]
     return engineered
