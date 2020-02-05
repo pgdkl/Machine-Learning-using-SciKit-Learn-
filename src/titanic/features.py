@@ -3,6 +3,11 @@
 import re
 
 import pandas as pd
+from sklearn.base import clone
+from sklearn.compose import ColumnTransformer
+from sklearn.impute import SimpleImputer
+from sklearn.pipeline import FunctionTransformer, Pipeline
+from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
 from .data import DataValidationError
 
@@ -100,3 +105,39 @@ def add_engineered_features(df):
     engineered["IsAlone"] = (engineered["FamilySize"] == 1).astype(int)
     engineered["FarePerPerson"] = fare / engineered["FamilySize"]
     return engineered
+
+
+def build_preprocessor():
+    """Build the column transformer for numeric and categorical features.
+
+    Numeric features are median-imputed and standardised; categorical features
+    are mode-imputed and one-hot encoded with unknown categories ignored.
+
+    Returns
+    -------
+    sklearn.compose.ColumnTransformer
+        Unfitted preprocessor operating on engineered feature columns.
+    """
+    numeric_pipeline = Pipeline(
+        steps=[
+            ("imputer", SimpleImputer(strategy="median")),
+            ("scaler", StandardScaler()),
+        ]
+    )
+    categorical_pipeline = Pipeline(
+        steps=[
+            ("imputer", SimpleImputer(strategy="most_frequent")),
+            (
+                "onehot",
+                OneHotEncoder(handle_unknown="ignore", sparse_output=False),
+            ),
+        ]
+    )
+    return ColumnTransformer(
+        transformers=[
+            ("num", numeric_pipeline, NUMERIC_FEATURES),
+            ("cat", categorical_pipeline, CATEGORICAL_FEATURES),
+        ],
+        remainder="drop",
+        verbose_feature_names_out=False,
+    )
