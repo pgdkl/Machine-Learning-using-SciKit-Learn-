@@ -141,3 +141,29 @@ def build_preprocessor():
         remainder="drop",
         verbose_feature_names_out=False,
     )
+
+
+def build_pipeline(model, *, preprocessor=None):
+    """Wrap a classifier in the standard feature-engineering pipeline.
+
+    Parameters
+    ----------
+    model : sklearn estimator
+        Unfitted classifier. It is cloned so the original is not fitted.
+    preprocessor : sklearn transformer, optional
+        Custom preprocessor. Defaults to :func:`build_preprocessor`.
+
+    Returns
+    -------
+    sklearn.pipeline.Pipeline
+        Pipeline with ``features``, ``preprocess`` and ``model`` steps.
+    """
+    if preprocessor is None:
+        preprocessor = build_preprocessor()
+    return Pipeline(
+        steps=[
+            ("features", FunctionTransformer(add_engineered_features, validate=False)),
+            ("preprocess", preprocessor),
+            ("model", clone(model)),
+        ]
+    )
