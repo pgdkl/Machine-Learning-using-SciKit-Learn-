@@ -18,6 +18,14 @@ from .data import (
     survival_by,
     validate_schema,
 )
+from .features import (
+    CATEGORICAL_FEATURES,
+    NUMERIC_FEATURES,
+    add_engineered_features,
+    build_pipeline,
+    build_preprocessor,
+    extract_title,
+)
 
 __all__ = [
     "DATA_PATH",
@@ -30,4 +38,10 @@ __all__ = [
     "split_features_target",
     "survival_by",
     "validate_schema",
+    "NUMERIC_FEATURES",
+    "CATEGORICAL_FEATURES",
+    "extract_title",
+    "add_engineered_features",
+    "build_preprocessor",
+    "build_pipeline",
 ]
