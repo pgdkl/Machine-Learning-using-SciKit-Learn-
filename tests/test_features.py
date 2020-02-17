@@ -75,3 +75,58 @@ def test_extract_title_accepts_list_and_empty_input():
     assert isinstance(extract_title([]), pd.Series)
     assert extract_title([]).empty
     assert extract_title(None).empty
+
+
+def test_add_engineered_features_values():
+    frame = pd.DataFrame(
+        {
+            "Name": [
+                "Braund, Mr. Owen Harris",
+                "Cumings, Mrs. John Bradley",
+                "Peter, Master. Michael J",
+            ],
+            "SibSp": [1, 1, 0],
+            "Parch": [0, 0, 2],
+            "Fare": [7.25, 71.2833, 60.0],
+        }
+    )
+    original = frame.copy()
+    result = add_engineered_features(frame)
+    assert result is not frame
+    pd.testing.assert_frame_equal(frame, original)
+    assert result["Title"].tolist() == ["Mr", "Mrs", "Master"]
+    assert result["FamilySize"].tolist() == [2, 2, 3]
+    assert result["IsAlone"].tolist() == [0, 0, 0]
+    assert result["FarePerPerson"].tolist() == pytest.approx([3.625, 35.64165, 20.0])
+    assert result.shape == (3, 8)
+
+
+def test_add_engineered_features_single_traveller_and_nan_handling():
+    frame = pd.DataFrame(
+        {
+            "Name": [np.nan, "Braund, Mr. Owen Harris"],
+            "SibSp": [np.nan, 0],
+            "Parch": [2, 0],
+            "Fare": [np.nan, 8.5],
+        }
+    )
+    result = add_engineered_features(frame)
+    assert result["Title"].tolist() == ["Rare", "Mr"]
+    assert result["FamilySize"].tolist() == [3, 1]
+    assert result["IsAlone"].tolist() == [0, 1]
+    assert np.isnan(result.loc[0, "FarePerPerson"])
+    assert result.loc[1, "FarePerPerson"] == pytest.approx(8.5)
+    assert "Title" not in frame.columns
+
+
+def test_add_engineered_features_full_dataset(df):
+    result = add_engineered_features(df[RAW_FEATURES])
+    assert len(result) == 891
+    for column in ("Title", "FamilySize", "IsAlone", "FarePerPerson"):
+        assert column in result.columns
+    assert result["FamilySize"].min() >= 1
+    assert result["IsAlone"].isin([0, 1]).all()
+    assert int(result["IsAlone"].sum()) == int((result["FamilySize"] == 1).sum())
+    assert set(result["Title"].unique()).issubset(
+        {"Mr", "Mrs", "Miss", "Master", "Rare"}
+    )
