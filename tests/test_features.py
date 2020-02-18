@@ -130,3 +130,15 @@ def test_add_engineered_features_full_dataset(df):
     assert set(result["Title"].unique()).issubset(
         {"Mr", "Mrs", "Miss", "Master", "Rare"}
     )
+
+
+def test_add_engineered_features_requires_columns():
+    frame = pd.DataFrame({"Name": ["A, Mr. B"], "SibSp": [0]})
+    with pytest.raises(DataValidationError, match="Parch"):
+        add_engineered_features(frame)
+    with pytest.raises(DataValidationError, match="Fare"):
+        add_engineered_features(pd.DataFrame({"Name": [], "SibSp": [], "Parch": []}))
+    with pytest.raises(DataValidationError, match="Name"):
+        add_engineered_features(pd.DataFrame({"SibSp": [0], "Parch": [0], "Fare": [1.0]}))
+    with pytest.raises(DataValidationError):
+        add_engineered_features(None)
