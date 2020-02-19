@@ -142,3 +142,45 @@ def test_add_engineered_features_requires_columns():
         add_engineered_features(pd.DataFrame({"SibSp": [0], "Parch": [0], "Fare": [1.0]}))
     with pytest.raises(DataValidationError):
         add_engineered_features(None)
+
+
+def test_feature_column_lists():
+    assert NUMERIC_FEATURES == ["Age", "Fare", "FamilySize", "FarePerPerson"]
+    assert CATEGORICAL_FEATURES == ["Pclass", "Sex", "Embarked", "Title", "IsAlone"]
+
+
+def test_build_preprocessor_returns_configured_column_transformer():
+    preprocessor = build_preprocessor()
+    assert isinstance(preprocessor, ColumnTransformer)
+    transformer_names = [name for name, _, _ in preprocessor.transformers]
+    assert transformer_names == ["num", "cat"]
+    columns = {name: list(cols) for name, _, cols in preprocessor.transformers}
+    assert columns["num"] == NUMERIC_FEATURES
+    assert columns["cat"] == CATEGORICAL_FEATURES
+    assert preprocessor.remainder == "drop"
+    assert preprocessor.verbose_feature_names_out is False
+
+
+def test_build_preprocessor_fit_transform_is_finite(df):
+    engineered = add_engineered_features(df[RAW_FEATURES])
+    preprocessor = build_preprocessor()
+    transformed = preprocessor.fit_transform(engineered)
+    assert transformed.shape[0] == 891
+    assert transformed.shape[1] > len(NUMERIC_FEATURES)
+    assert np.isfinite(transformed).all()
+    names = list(preprocessor.get_feature_names_out())
+    assert len(names) == transformed.shape[1]
+    assert "Age" in names
+    assert "Sex_male" in names
+    assert "Title_Mr" in names
+
+
+def test_build_preprocessor_handles_unseen_categories(df):
+    engineered = add_engineered_features(df[RAW_FEATURES])
+    preprocessor = build_preprocessor()
+    preprocessor.fit(engineered)
+    unseen = engineered.iloc[[0]].copy()
+    unseen["Embarked"] = "Z"
+    transformed = preprocessor.transform(unseen)
+    assert transformed.shape[0] == 1
+    assert np.isfinite(transformed).all()
