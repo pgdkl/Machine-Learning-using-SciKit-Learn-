@@ -184,3 +184,27 @@ def test_build_preprocessor_handles_unseen_categories(df):
     transformed = preprocessor.transform(unseen)
     assert transformed.shape[0] == 1
     assert np.isfinite(transformed).all()
+
+
+def test_build_pipeline_structure_and_cloning(small_split):
+    estimator = LogisticRegression(max_iter=1000, random_state=42)
+    pipeline = build_pipeline(estimator)
+    assert list(pipeline.named_steps) == ["features", "preprocess", "model"]
+    assert pipeline.named_steps["model"] is not estimator
+    assert isinstance(pipeline.named_steps["model"], LogisticRegression)
+    assert isinstance(pipeline.named_steps["preprocess"], ColumnTransformer)
+
+    X_train, X_test, y_train, y_test = small_split
+    pipeline.fit(X_train, y_train)
+    check_is_fitted(pipeline.named_steps["model"])
+    with pytest.raises(NotFittedError):
+        check_is_fitted(estimator)
+
+
+def test_build_pipeline_accepts_custom_preprocessor():
+    custom = ColumnTransformer(
+        transformers=[("num", "passthrough", ["Age", "Fare"])],
+        remainder="drop",
+    )
+    pipeline = build_pipeline(LogisticRegression(), preprocessor=custom)
+    assert pipeline.named_steps["preprocess"] is custom
