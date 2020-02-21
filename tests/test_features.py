@@ -208,3 +208,28 @@ def test_build_pipeline_accepts_custom_preprocessor():
     )
     pipeline = build_pipeline(LogisticRegression(), preprocessor=custom)
     assert pipeline.named_steps["preprocess"] is custom
+
+
+def test_pipeline_logistic_regression_end_to_end(small_split):
+    X_train, X_test, y_train, y_test = small_split
+    pipeline = build_pipeline(LogisticRegression(max_iter=1000, random_state=42))
+    pipeline.fit(X_train, y_train)
+    predictions = pipeline.predict(X_test)
+    assert predictions.shape == (len(X_test),)
+    assert set(predictions).issubset({0, 1})
+    assert pipeline.score(X_test, y_test) > 0.75
+    probabilities = pipeline.predict_proba(X_test)
+    assert probabilities.shape == (len(X_test), 2)
+    assert np.allclose(probabilities.sum(axis=1), 1.0)
+
+
+def test_pipeline_decision_tree_end_to_end(small_split):
+    X_train, X_test, y_train, y_test = small_split
+    tree = DecisionTreeClassifier(max_depth=4, min_samples_leaf=5, random_state=42)
+    pipeline = build_pipeline(tree)
+    pipeline.fit(X_train, y_train)
+    predictions = pipeline.predict(X_test)
+    assert predictions.shape == (len(X_test),)
+    assert set(predictions).issubset({0, 1})
+    assert pipeline.score(X_test, y_test) > 0.70
+    assert not hasattr(tree, "tree_")
