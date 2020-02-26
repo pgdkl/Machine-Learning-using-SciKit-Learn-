@@ -21,3 +21,34 @@ MODEL_LABELS = {
     "knn": "K-Nearest Neighbours",
     "gaussian_nb": "Gaussian Naive Bayes",
 }
+
+
+class UnknownModelError(ValueError):
+    """Raised when a model name is not present in the registry."""
+
+
+def _unknown_model_message(name):
+    return f"Unknown model '{name}'. Available models: {', '.join(MODEL_NAMES)}"
+
+
+def get_model_label(name):
+    """Return the human-readable label for a registered model.
+
+    Parameters
+    ----------
+    name : str
+        Registry model name.
+
+    Returns
+    -------
+    str
+        Display label such as ``'Logistic Regression'``.
+
+    Raises
+    ------
+    UnknownModelError
+        If ``name`` is not registered.
+    """
+    if name not in MODEL_LABELS:
+        raise UnknownModelError(_unknown_model_message(name))
+    return MODEL_LABELS[name]
