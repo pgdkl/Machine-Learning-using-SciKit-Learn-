@@ -1,5 +1,8 @@
 """Model registry, factory and hyperparameter grids for Titanic classifiers."""
 
+from sklearn.linear_model import LogisticRegression
+from sklearn.svm import LinearSVC
+
 MODEL_NAMES = [
     "logistic_regression",
     "linear_svc",
@@ -52,3 +55,38 @@ def get_model_label(name):
     if name not in MODEL_LABELS:
         raise UnknownModelError(_unknown_model_message(name))
     return MODEL_LABELS[name]
+
+
+def build_model(name, random_state=42, **overrides):
+    """Build an unfitted classifier by registry name.
+
+    Parameters
+    ----------
+    name : str
+        One of :data:`MODEL_NAMES`.
+    random_state : int, optional
+        Seed passed to estimators that accept one. Defaults to ``42``.
+    **overrides
+        Constructor keyword arguments that override the defaults.
+
+    Returns
+    -------
+    sklearn estimator
+        Unfitted classifier instance.
+
+    Raises
+    ------
+    UnknownModelError
+        If ``name`` is not registered.
+    TypeError
+        If an override is not a valid constructor argument.
+    """
+    if name == "logistic_regression":
+        params = {"max_iter": 1000, "random_state": random_state}
+        params.update(overrides)
+        return LogisticRegression(**params)
+    if name == "linear_svc":
+        params = {"max_iter": 10000, "random_state": random_state}
+        params.update(overrides)
+        return LinearSVC(**params)
+    raise UnknownModelError(_unknown_model_message(name))
