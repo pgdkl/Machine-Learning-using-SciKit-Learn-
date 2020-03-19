@@ -1,7 +1,8 @@
 """Model registry, factory and hyperparameter grids for Titanic classifiers."""
 
 from sklearn.linear_model import LogisticRegression
-from sklearn.svm import LinearSVC
+from sklearn.svm import LinearSVC, SVC
+from sklearn.tree import DecisionTreeClassifier
 
 MODEL_NAMES = [
     "logistic_regression",
@@ -89,4 +90,16 @@ def build_model(name, random_state=42, **overrides):
         params = {"max_iter": 10000, "random_state": random_state}
         params.update(overrides)
         return LinearSVC(**params)
+    if name == "svc_rbf":
+        params = {"kernel": "rbf", "probability": True, "random_state": random_state}
+        params.update(overrides)
+        return SVC(**params)
+    if name == "decision_tree":
+        params = {
+            "max_depth": 4,
+            "min_samples_leaf": 5,
+            "random_state": random_state,
+        }
+        params.update(overrides)
+        return DecisionTreeClassifier(**params)
     raise UnknownModelError(_unknown_model_message(name))
