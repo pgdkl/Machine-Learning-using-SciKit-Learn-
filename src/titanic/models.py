@@ -1,6 +1,9 @@
 """Model registry, factory and hyperparameter grids for Titanic classifiers."""
 
+from sklearn.ensemble import GradientBoostingClassifier, RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
+from sklearn.naive_bayes import GaussianNB
+from sklearn.neighbors import KNeighborsClassifier
 from sklearn.svm import LinearSVC, SVC
 from sklearn.tree import DecisionTreeClassifier
 
@@ -102,4 +105,26 @@ def build_model(name, random_state=42, **overrides):
         }
         params.update(overrides)
         return DecisionTreeClassifier(**params)
+    if name == "random_forest":
+        params = {
+            "n_estimators": 200,
+            "max_depth": 8,
+            "min_samples_leaf": 3,
+            "random_state": random_state,
+            "n_jobs": -1,
+        }
+        params.update(overrides)
+        return RandomForestClassifier(**params)
+    if name == "gradient_boosting":
+        params = {"random_state": random_state}
+        params.update(overrides)
+        return GradientBoostingClassifier(**params)
+    if name == "knn":
+        params = {"n_neighbors": 7}
+        params.update(overrides)
+        return KNeighborsClassifier(**params)
+    if name == "gaussian_nb":
+        params = {}
+        params.update(overrides)
+        return GaussianNB(**params)
     raise UnknownModelError(_unknown_model_message(name))
