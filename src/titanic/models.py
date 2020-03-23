@@ -128,3 +128,11 @@ def build_model(name, random_state=42, **overrides):
         params.update(overrides)
         return GaussianNB(**params)
     raise UnknownModelError(_unknown_model_message(name))
+
+
+PARAM_GRIDS = {
+    "logistic_regression": {"model__C": [0.1, 1.0, 10.0]},
+    "linear_svc": {"model__C": [0.01, 0.1, 1.0]},
+    "svc_rbf": {"model__C": [0.5, 1.0, 5.0], "model__gamma": ["scale", 0.05]},
+    "decision_tree": {"model__max_depth": [3, 5, 7, None]},
+}
