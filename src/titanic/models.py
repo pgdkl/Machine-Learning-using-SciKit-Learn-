@@ -135,4 +135,14 @@ PARAM_GRIDS = {
     "linear_svc": {"model__C": [0.01, 0.1, 1.0]},
     "svc_rbf": {"model__C": [0.5, 1.0, 5.0], "model__gamma": ["scale", 0.05]},
     "decision_tree": {"model__max_depth": [3, 5, 7, None]},
+    "random_forest": {
+        "model__n_estimators": [100, 200],
+        "model__max_depth": [6, 10],
+    },
+    "gradient_boosting": {
+        "model__n_estimators": [50, 100],
+        "model__learning_rate": [0.05, 0.1],
+    },
+    "knn": {"model__n_neighbors": [3, 5, 7, 9, 11]},
+    "gaussian_nb": {},
 }
