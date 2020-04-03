@@ -125,3 +125,43 @@ def test_build_model_custom_random_state_and_invalid_override():
         build_model("logistic_regression", not_a_parameter=1)
     with pytest.raises(TypeError):
         build_model("knn", n_estimators=10)
+
+
+def test_param_grids_cover_all_models():
+    assert set(PARAM_GRIDS) == set(MODEL_NAMES)
+    assert PARAM_GRIDS["gaussian_nb"] == {}
+    for name, grid in PARAM_GRIDS.items():
+        if name == "gaussian_nb":
+            continue
+        assert grid, f"{name} should define a grid"
+        for values in grid.values():
+            assert isinstance(values, list)
+            assert len(values) > 0
+
+
+@pytest.mark.parametrize("name", MODEL_NAMES)
+def test_param_grid_keys_are_valid_estimator_params(name):
+    valid_params = build_model(name).get_params()
+    for key in PARAM_GRIDS[name]:
+        assert key.startswith("model__")
+        param = key.split("model__", 1)[1]
+        assert param in valid_params
+
+
+def test_param_grid_values_match_spec():
+    assert PARAM_GRIDS["logistic_regression"] == {"model__C": [0.1, 1.0, 10.0]}
+    assert PARAM_GRIDS["linear_svc"] == {"model__C": [0.01, 0.1, 1.0]}
+    assert PARAM_GRIDS["svc_rbf"] == {
+        "model__C": [0.5, 1.0, 5.0],
+        "model__gamma": ["scale", 0.05],
+    }
+    assert PARAM_GRIDS["decision_tree"] == {"model__max_depth": [3, 5, 7, None]}
+    assert PARAM_GRIDS["random_forest"] == {
+        "model__n_estimators": [100, 200],
+        "model__max_depth": [6, 10],
+    }
+    assert PARAM_GRIDS["gradient_boosting"] == {
+        "model__n_estimators": [50, 100],
+        "model__learning_rate": [0.05, 0.1],
+    }
+    assert PARAM_GRIDS["knn"] == {"model__n_neighbors": [3, 5, 7, 9, 11]}
