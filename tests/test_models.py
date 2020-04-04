@@ -165,3 +165,37 @@ def test_param_grid_values_match_spec():
         "model__learning_rate": [0.05, 0.1],
     }
     assert PARAM_GRIDS["knn"] == {"model__n_neighbors": [3, 5, 7, 9, 11]}
+
+
+def test_package_exports_public_api():
+    import titanic
+
+    assert __version__ == "0.2.0"
+    expected_exports = {
+        "DATA_PATH",
+        "EXPECTED_COLUMNS",
+        "DataValidationError",
+        "load_data",
+        "dataset_overview",
+        "validate_schema",
+        "survival_by",
+        "split_features_target",
+        "make_train_test_split",
+        "RAW_FEATURES",
+        "NUMERIC_FEATURES",
+        "CATEGORICAL_FEATURES",
+        "extract_title",
+        "add_engineered_features",
+        "build_preprocessor",
+        "build_pipeline",
+        "MODEL_NAMES",
+        "MODEL_LABELS",
+        "PARAM_GRIDS",
+        "UnknownModelError",
+        "build_model",
+        "get_model_label",
+    }
+    assert expected_exports.issubset(set(titanic.__all__))
+    for name in expected_exports:
+        assert hasattr(titanic, name)
+    assert not hasattr(titanic, "predict_passenger")
