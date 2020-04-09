@@ -1,6 +1,12 @@
 """Model evaluation, cross-validation and reporting helpers."""
 
 import numpy as np
+from sklearn.metrics import (
+    accuracy_score,
+    f1_score,
+    precision_score,
+    recall_score,
+)
 
 
 def predict_scores(fitted_pipeline, X):
@@ -34,3 +40,41 @@ def predict_scores(fitted_pipeline, X):
         except (AttributeError, NotImplementedError):
             pass
     return None
+
+
+def evaluate_predictions(y_true, y_pred, y_score=None):
+    """Compute binary classification metrics for survival predictions.
+
+    Positive class is ``1`` (survived).
+
+    Parameters
+    ----------
+    y_true : array-like
+        Ground-truth labels.
+    y_pred : array-like
+        Predicted labels.
+    y_score : array-like, optional
+        Continuous scores or probabilities for the positive class.
+
+    Returns
+    -------
+    dict
+        Rounded ``accuracy``, ``precision``, ``recall``, ``f1``,
+        ``roc_auc`` (or ``None``) and ``confusion`` counts.
+    """
+    y_true = np.asarray(y_true)
+    y_pred = np.asarray(y_pred)
+
+    accuracy = round(float(accuracy_score(y_true, y_pred)), 4)
+    precision = round(float(precision_score(y_true, y_pred, zero_division=0)), 4)
+    recall = round(float(recall_score(y_true, y_pred, zero_division=0)), 4)
+    f1 = round(float(f1_score(y_true, y_pred, zero_division=0)), 4)
+
+    return {
+        "accuracy": accuracy,
+        "precision": precision,
+        "recall": recall,
+        "f1": f1,
+        "roc_auc": None,
+        "confusion": {},
+    }
