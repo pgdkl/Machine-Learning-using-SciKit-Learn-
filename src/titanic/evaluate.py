@@ -1,6 +1,9 @@
 """Model evaluation, cross-validation and reporting helpers."""
 
 import numpy as np
+from sklearn.model_selection import StratifiedKFold, cross_val_score
+from .features import build_pipeline
+from .models import build_model
 from sklearn.metrics import (
     accuracy_score,
     confusion_matrix,
@@ -90,3 +93,25 @@ def evaluate_predictions(y_true, y_pred, y_score=None):
         "roc_auc": roc_auc,
         "confusion": {"tn": tn, "fp": fp, "fn": fn, "tp": tp},
     }
+
+
+def evaluate_model(fitted_pipeline, X_test, y_test):
+    """Evaluate a fitted pipeline on held-out data.
+
+    Parameters
+    ----------
+    fitted_pipeline : estimator or pipeline
+        Fitted model exposing ``predict``.
+    X_test : pandas.DataFrame or array-like
+        Held-out raw features.
+    y_test : array-like
+        Held-out true labels.
+
+    Returns
+    -------
+    dict
+        Output of :func:`evaluate_predictions`.
+    """
+    y_pred = fitted_pipeline.predict(X_test)
+    y_score = predict_scores(fitted_pipeline, X_test)
+    return evaluate_predictions(y_test, y_pred, y_score)
