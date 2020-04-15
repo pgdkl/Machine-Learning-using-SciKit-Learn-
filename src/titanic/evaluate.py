@@ -1,9 +1,6 @@
 """Model evaluation, cross-validation and reporting helpers."""
 
 import numpy as np
-from sklearn.model_selection import StratifiedKFold, cross_val_score
-from .features import build_pipeline
-from .models import build_model
 from sklearn.metrics import (
     accuracy_score,
     confusion_matrix,
@@ -12,6 +9,10 @@ from sklearn.metrics import (
     recall_score,
     roc_auc_score,
 )
+from sklearn.model_selection import StratifiedKFold, cross_val_score
+
+from .features import build_pipeline
+from .models import build_model
 
 
 def predict_scores(fitted_pipeline, X):
@@ -115,3 +116,48 @@ def evaluate_model(fitted_pipeline, X_test, y_test):
     y_pred = fitted_pipeline.predict(X_test)
     y_score = predict_scores(fitted_pipeline, X_test)
     return evaluate_predictions(y_test, y_pred, y_score)
+
+
+def cross_validate_pipeline(model, X, y, cv=5, random_state=42):
+    """Run stratified k-fold cross-validation and summarise accuracy.
+
+    Parameters
+    ----------
+    model : sklearn estimator or str
+        Unfitted classifier or registered model name.
+    X : pandas.DataFrame
+        Raw feature frame.
+    y : pandas.Series
+        Binary target labels.
+    cv : int, optional
+        Number of stratified folds. Defaults to ``5``.
+    random_state : int, optional
+        Seed for fold shuffling. Defaults to ``42``.
+
+    Returns
+    -------
+    dict
+        ``scores`` per fold plus rounded ``mean`` and ``std``.
+
+    Raises
+    ------
+    ValueError
+        If ``cv`` is less than two.
+    """
+    if cv < 2:
+        raise ValueError("cv must be at least 2")
+    if isinstance(model, str):
+        model = build_model(model, random_state=random_state)
+    splitter = StratifiedKFold(n_splits=cv, shuffle=True, random_state=random_state)
+    scores = cross_val_score(
+        build_pipeline(model),
+        X,
+        y,
+        cv=splitter,
+        scoring="accuracy",
+    )
+    return {
+        "scores": [float(score) for score in scores],
+        "mean": round(float(np.mean(scores)), 4),
+        "std": round(float(np.std(scores)), 4),
+    }
