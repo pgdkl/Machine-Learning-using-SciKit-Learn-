@@ -1,5 +1,7 @@
 """Model evaluation, cross-validation and reporting helpers."""
 
+import time
+
 import numpy as np
 from sklearn.metrics import (
     accuracy_score,
@@ -12,7 +14,7 @@ from sklearn.metrics import (
 from sklearn.model_selection import StratifiedKFold, cross_val_score
 
 from .features import build_pipeline
-from .models import build_model
+from .models import MODEL_NAMES, build_model, get_model_label
 
 
 def predict_scores(fitted_pipeline, X):
@@ -161,3 +163,81 @@ def cross_validate_pipeline(model, X, y, cv=5, random_state=42):
         "mean": round(float(np.mean(scores)), 4),
         "std": round(float(np.std(scores)), 4),
     }
+
+
+def compare_models(
+    X_train,
+    y_train,
+    X_test,
+    y_test,
+    model_names=None,
+    cv=5,
+    random_state=42,
+):
+    """Fit and compare classifiers on a train/test split.
+
+    Each model is trained on ``X_train``/``y_train``, evaluated on the test
+    split, and cross-validated on the training split only.
+
+    Parameters
+    ----------
+    X_train, y_train : training features and labels
+        Raw passenger features and binary target.
+    X_test, y_test : test features and labels
+        Held-out raw passenger features and binary target.
+    model_names : list of str, optional
+        Registered model names to compare. Defaults to all
+        :data:`MODEL_NAMES`.
+    cv : int, optional
+        Number of cross-validation folds on the training split. Defaults to
+        ``5``. Values below two skip cross-validation.
+    random_state : int, optional
+        Seed for model building and cross-validation. Defaults to ``42``.
+
+    Returns
+    -------
+    list of dict
+        One row per model with test metrics, CV summary and fit time,
+        ordered by F1 descending, then accuracy descending, then model name.
+    """
+    if model_names is None:
+        model_names = list(MODEL_NAMES)
+
+    rows = []
+    for name in model_names:
+        pipeline = build_pipeline(build_model(name, random_state=random_state))
+        start = time.perf_counter()
+        pipeline.fit(X_train, y_train)
+        fit_seconds = round(time.perf_counter() - start, 4)
+        metrics = evaluate_model(pipeline, X_test, y_test)
+
+        if cv is not None and cv >= 2:
+            cv_result = cross_validate_pipeline(
+                build_model(name, random_state=random_state),
+                X_train,
+                y_train,
+                cv=cv,
+                random_state=random_state,
+            )
+            cv_mean = cv_result["mean"]
+            cv_std = cv_result["std"]
+        else:
+            cv_mean = None
+            cv_std = None
+
+        rows.append(
+            {
+                "model": name,
+                "label": get_model_label(name),
+                "accuracy": metrics["accuracy"],
+                "precision": metrics["precision"],
+                "recall": metrics["recall"],
+                "f1": metrics["f1"],
+                "roc_auc": metrics["roc_auc"],
+                "confusion": metrics["confusion"],
+                "cv_mean": cv_mean,
+                "cv_std": cv_std,
+                "fit_seconds": fit_seconds,
+            }
+        )
+    return rows
