@@ -240,4 +240,6 @@ def compare_models(
                 "fit_seconds": fit_seconds,
             }
         )
+
+    rows.sort(key=lambda row: (-row["f1"], -row["accuracy"], row["model"]))
     return rows
