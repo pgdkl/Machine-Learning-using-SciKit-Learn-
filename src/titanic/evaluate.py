@@ -243,3 +243,37 @@ def compare_models(
 
     rows.sort(key=lambda row: (-row["f1"], -row["accuracy"], row["model"]))
     return rows
+
+
+def format_metrics(metrics, title=None):
+    """Render a human-readable multi-line summary of evaluation metrics.
+
+    Parameters
+    ----------
+    metrics : dict
+        Metrics mapping as returned by :func:`evaluate_predictions`.
+    title : str, optional
+        Heading printed as the first line.
+
+    Returns
+    -------
+    str
+        Multi-line report suitable for the CLI.
+    """
+    lines = []
+    if title:
+        lines.append(str(title))
+    lines.append(f"Accuracy:  {metrics['accuracy']:.4f}")
+    lines.append(f"Precision: {metrics['precision']:.4f}")
+    lines.append(f"Recall:    {metrics['recall']:.4f}")
+    lines.append(f"F1:        {metrics['f1']:.4f}")
+    roc_auc = metrics.get("roc_auc")
+    if roc_auc is None:
+        lines.append("ROC AUC:   N/A")
+    else:
+        lines.append(f"ROC AUC:   {roc_auc:.4f}")
+    confusion = metrics.get("confusion", {})
+    lines.append("Confusion matrix:")
+    lines.append(f"  TN: {confusion.get('tn', 0)}  FP: {confusion.get('fp', 0)}")
+    lines.append(f"  FN: {confusion.get('fn', 0)}  TP: {confusion.get('tp', 0)}")
+    return "\n".join(lines)
