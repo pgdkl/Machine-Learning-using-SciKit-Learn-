@@ -277,3 +277,66 @@ def format_metrics(metrics, title=None):
     lines.append(f"  TN: {confusion.get('tn', 0)}  FP: {confusion.get('fp', 0)}")
     lines.append(f"  FN: {confusion.get('fn', 0)}  TP: {confusion.get('tp', 0)}")
     return "\n".join(lines)
+
+
+def _format_optional(value):
+    """Format an optional metric as four decimals or ``N/A``."""
+    return "N/A" if value is None else f"{value:.4f}"
+
+
+def format_comparison_table(rows):
+    """Format model comparison rows as a fixed-width plain-text table.
+
+    Parameters
+    ----------
+    rows : list of dict
+        Comparison rows as returned by :func:`compare_models`.
+
+    Returns
+    -------
+    str
+        Table with a header line and one row per model in the given order.
+    """
+    headers = [
+        "Model",
+        "Accuracy",
+        "Precision",
+        "Recall",
+        "F1",
+        "ROC AUC",
+        "CV Acc",
+        "Fit(s)",
+    ]
+    table_rows = []
+    for row in rows:
+        table_rows.append(
+            [
+                str(row.get("label", row.get("model", ""))),
+                f"{row['accuracy']:.4f}",
+                f"{row['precision']:.4f}",
+                f"{row['recall']:.4f}",
+                f"{row['f1']:.4f}",
+                _format_optional(row.get("roc_auc")),
+                _format_optional(row.get("cv_mean")),
+                f"{row.get('fit_seconds', 0.0):.4f}",
+            ]
+        )
+
+    widths = [len(header) for header in headers]
+    for values in table_rows:
+        for index, value in enumerate(values):
+            widths[index] = max(widths[index], len(value))
+
+    def render(values):
+        cells = []
+        for index, value in enumerate(values):
+            if index < 2:
+                cells.append(value.ljust(widths[index]))
+            else:
+                cells.append(value.rjust(widths[index]))
+        return "  ".join(cells).rstrip()
+
+    lines = [render(headers)]
+    for values in table_rows:
+        lines.append(render(values))
+    return "\n".join(lines)
