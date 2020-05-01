@@ -1,6 +1,8 @@
 """Model evaluation, cross-validation and reporting helpers."""
 
+import json
 import time
+from pathlib import Path
 
 import numpy as np
 from sklearn.metrics import (
@@ -340,3 +342,46 @@ def format_comparison_table(rows):
     for values in table_rows:
         lines.append(render(values))
     return "\n".join(lines)
+
+
+def save_comparison(rows, json_path, markdown_path=None):
+    """Save model comparison rows as JSON and optionally a Markdown table.
+
+    Parent directories are created automatically for both output files.
+
+    Parameters
+    ----------
+    rows : list of dict
+        Comparison rows as returned by :func:`compare_models`.
+    json_path : str or pathlib.Path
+        Destination for the JSON list.
+    markdown_path : str or pathlib.Path, optional
+        Destination for a Markdown comparison table.
+    """
+    json_path = Path(json_path)
+    json_path.parent.mkdir(parents=True, exist_ok=True)
+    json_path.write_text(json.dumps(rows, indent=2) + "\n", encoding="utf-8")
+
+    if markdown_path is not None:
+        markdown_path = Path(markdown_path)
+        markdown_path.parent.mkdir(parents=True, exist_ok=True)
+        lines = [
+            "| Model | Accuracy | Precision | Recall | F1 | ROC AUC | CV Acc | Fit(s) |",
+            "| --- | --- | --- | --- | --- | --- | --- | --- |",
+        ]
+        for row in rows:
+            label = row.get("label", row.get("model", ""))
+            lines.append(
+                "| {label} | {accuracy:.4f} | {precision:.4f} | {recall:.4f} | "
+                "{f1:.4f} | {roc_auc} | {cv_acc} | {fit:.4f} |".format(
+                    label=label,
+                    accuracy=row["accuracy"],
+                    precision=row["precision"],
+                    recall=row["recall"],
+                    f1=row["f1"],
+                    roc_auc=_format_optional(row.get("roc_auc")),
+                    cv_acc=_format_optional(row.get("cv_mean")),
+                    fit=row.get("fit_seconds", 0.0),
+                )
+            )
+        markdown_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
