@@ -81,11 +81,13 @@ def evaluate_predictions(y_true, y_pred, y_score=None):
     f1 = round(float(f1_score(y_true, y_pred, zero_division=0)), 4)
 
     roc_auc = None
-    if y_score is not None:
+    if y_score is not None and np.unique(y_true).size >= 2:
         try:
-            roc_auc = round(float(roc_auc_score(y_true, y_score)), 4)
+            value = float(roc_auc_score(y_true, y_score))
         except ValueError:
-            roc_auc = None
+            value = float("nan")
+        if np.isfinite(value):
+            roc_auc = round(value, 4)
 
     matrix = confusion_matrix(y_true, y_pred, labels=[0, 1])
     tn, fp, fn, tp = (int(value) for value in matrix.ravel())
