@@ -54,3 +54,30 @@ def test_evaluate_predictions_imperfect():
     assert metrics["confusion"] == {"tn": 2, "fp": 1, "fn": 1, "tp": 2}
     expected_auc = round(float(sklearn_roc_auc_score(y_true, y_score)), 4)
     assert metrics["roc_auc"] == pytest.approx(expected_auc)
+
+
+def test_evaluate_predictions_without_scores():
+    metrics = evaluate_predictions([0, 1, 0, 1], [0, 1, 1, 1])
+    assert metrics["roc_auc"] is None
+    assert metrics["accuracy"] == 0.75
+    assert metrics["confusion"] == {"tn": 1, "fp": 1, "fn": 0, "tp": 2}
+
+
+def test_evaluate_predictions_undefined_roc_auc_single_class():
+    metrics = evaluate_predictions([0, 0, 0], [0, 0, 0], y_score=[0.1, 0.2, 0.3])
+    assert metrics["roc_auc"] is None
+    assert metrics["accuracy"] == 1.0
+
+
+def test_evaluate_predictions_zero_division_is_zero():
+    metrics = evaluate_predictions([0, 0, 1, 1], [0, 1, 0, 1])
+    assert metrics["accuracy"] == 0.5
+    assert metrics["precision"] == 0.5
+    assert metrics["recall"] == 0.5
+    assert metrics["f1"] == 0.5
+
+    no_positive_pred = evaluate_predictions([0, 1, 1], [0, 0, 0])
+    assert no_positive_pred["precision"] == 0.0
+    assert no_positive_pred["recall"] == 0.0
+    assert no_positive_pred["f1"] == 0.0
+    assert no_positive_pred["confusion"] == {"tn": 1, "fp": 0, "fn": 2, "tp": 0}
