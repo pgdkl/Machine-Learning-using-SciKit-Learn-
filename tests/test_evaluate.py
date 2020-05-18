@@ -81,3 +81,50 @@ def test_evaluate_predictions_zero_division_is_zero():
     assert no_positive_pred["recall"] == 0.0
     assert no_positive_pred["f1"] == 0.0
     assert no_positive_pred["confusion"] == {"tn": 1, "fp": 0, "fn": 2, "tp": 0}
+
+
+class _ProbaOnly:
+    def predict_proba(self, X):
+        positive = np.linspace(0.4, 0.1, len(X))
+        negative = np.linspace(0.6, 0.9, len(X))
+        return np.column_stack([negative, positive])
+
+
+class _DecisionOnly:
+    def decision_function(self, X):
+        return np.linspace(-1.0, 1.0, len(X))
+
+
+class _PredictOnly:
+    def predict(self, X):
+        return np.zeros(len(X), dtype=int)
+
+
+def test_predict_scores_prefers_predict_proba():
+    scores = predict_scores(_ProbaOnly(), np.zeros((3, 2)))
+    assert isinstance(scores, np.ndarray)
+    assert scores.tolist() == pytest.approx([0.4, 0.25, 0.1])
+
+
+def test_predict_scores_falls_back_to_decision_function():
+    scores = predict_scores(_DecisionOnly(), np.zeros((5, 1)))
+    assert scores.tolist() == pytest.approx([-1.0, -0.5, 0.0, 0.5, 1.0])
+
+
+def test_predict_scores_returns_none_without_scores():
+    assert predict_scores(_PredictOnly(), np.zeros((2, 1))) is None
+
+
+def test_predict_scores_on_fitted_pipelines(small_split):
+    X_train, X_test, y_train, y_test = small_split
+    logistic = build_pipeline(build_model("logistic_regression"))
+    logistic.fit(X_train, y_train)
+    proba = predict_scores(logistic, X_test)
+    assert proba.shape == (len(X_test),)
+    assert ((proba >= 0) & (proba <= 1)).all()
+
+    linear = build_pipeline(build_model("linear_svc"))
+    linear.fit(X_train, y_train)
+    decision = predict_scores(linear, X_test)
+    assert decision.shape == (len(X_test),)
+    assert np.isfinite(decision).all()
