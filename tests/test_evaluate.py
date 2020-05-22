@@ -128,3 +128,48 @@ def test_predict_scores_on_fitted_pipelines(small_split):
     decision = predict_scores(linear, X_test)
     assert decision.shape == (len(X_test),)
     assert np.isfinite(decision).all()
+
+
+def test_evaluate_model_on_fitted_pipeline(small_split):
+    X_train, X_test, y_train, y_test = small_split
+    pipeline = build_pipeline(build_model("logistic_regression"))
+    pipeline.fit(X_train, y_train)
+    metrics = evaluate_model(pipeline, X_test, y_test)
+    assert set(metrics) == {
+        "accuracy",
+        "precision",
+        "recall",
+        "f1",
+        "roc_auc",
+        "confusion",
+    }
+    assert 0.75 <= metrics["accuracy"] <= 0.9
+    assert metrics["roc_auc"] is not None
+    assert 0.8 <= metrics["roc_auc"] <= 0.95
+    confusion = metrics["confusion"]
+    assert sum(confusion.values()) == len(y_test)
+    assert confusion["tp"] + confusion["fn"] == int(y_test.sum())
+
+
+def test_evaluate_model_linear_svc_uses_decision_function(small_split):
+    X_train, X_test, y_train, y_test = small_split
+    pipeline = build_pipeline(build_model("linear_svc"))
+    pipeline.fit(X_train, y_train)
+    metrics = evaluate_model(pipeline, X_test, y_test)
+    assert metrics["accuracy"] > 0.75
+    assert metrics["roc_auc"] is not None
+
+
+def test_evaluate_model_predict_only_pipeline(small_split):
+    X_train, X_test, y_train, y_test = small_split
+    predictions = np.full(len(y_test), 1)
+
+    class _FixedPipeline:
+        def predict(self, X):
+            return predictions
+
+    metrics = evaluate_model(_FixedPipeline(), X_test, y_test)
+    assert metrics["roc_auc"] is None
+    assert metrics["accuracy"] == round(float(y_test.mean()), 4)
+    assert metrics["confusion"]["tp"] == int(y_test.sum())
+    assert metrics["confusion"]["fp"] == int((y_test == 0).sum())
