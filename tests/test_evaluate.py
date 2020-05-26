@@ -173,3 +173,47 @@ def test_evaluate_model_predict_only_pipeline(small_split):
     assert metrics["accuracy"] == round(float(y_test.mean()), 4)
     assert metrics["confusion"]["tp"] == int(y_test.sum())
     assert metrics["confusion"]["fp"] == int((y_test == 0).sum())
+
+
+def test_cross_validate_pipeline_returns_expected_summary(small_split):
+    X_train, X_test, y_train, y_test = small_split
+    result = cross_validate_pipeline(
+        build_model("logistic_regression"),
+        X_train,
+        y_train,
+        cv=3,
+        random_state=42,
+    )
+    assert set(result) == {"scores", "mean", "std"}
+    assert len(result["scores"]) == 3
+    assert all(isinstance(score, float) for score in result["scores"])
+    assert result["mean"] == pytest.approx(round(float(np.mean(result["scores"])), 4))
+    assert result["std"] == pytest.approx(round(float(np.std(result["scores"])), 4))
+    assert 0.75 < result["mean"] <= 1.0
+    assert 0.0 <= result["std"] <= 0.1
+
+
+def test_cross_validate_pipeline_is_deterministic(small_split):
+    X_train, X_test, y_train, y_test = small_split
+    first = cross_validate_pipeline(
+        build_model("decision_tree"), X_train, y_train, cv=3, random_state=7
+    )
+    second = cross_validate_pipeline(
+        build_model("decision_tree"), X_train, y_train, cv=3, random_state=7
+    )
+    assert first == second
+
+
+def test_cross_validate_pipeline_accepts_model_name(small_split):
+    X_train, X_test, y_train, y_test = small_split
+    by_name = cross_validate_pipeline("gaussian_nb", X_train, y_train, cv=2)
+    by_model = cross_validate_pipeline(build_model("gaussian_nb"), X_train, y_train, cv=2)
+    assert by_name == by_model
+
+
+def test_cross_validate_pipeline_rejects_invalid_cv(small_split):
+    X_train, X_test, y_train, y_test = small_split
+    with pytest.raises(ValueError):
+        cross_validate_pipeline(
+            build_model("logistic_regression"), X_train, y_train, cv=1
+        )
