@@ -217,3 +217,105 @@ def test_cross_validate_pipeline_rejects_invalid_cv(small_split):
         cross_validate_pipeline(
             build_model("logistic_regression"), X_train, y_train, cv=1
         )
+
+
+FAST_MODELS = ["logistic_regression", "decision_tree", "gaussian_nb"]
+
+
+@pytest.fixture(scope="module")
+def comparison_rows(small_split):
+    X_train, X_test, y_train, y_test = small_split
+    return compare_models(
+        X_train,
+        y_train,
+        X_test,
+        y_test,
+        model_names=FAST_MODELS,
+        cv=2,
+        random_state=42,
+    )
+
+
+def test_compare_models_returns_rows_for_requested_models(comparison_rows):
+    assert len(comparison_rows) == len(FAST_MODELS)
+    assert {row["model"] for row in comparison_rows} == set(FAST_MODELS)
+    expected_keys = {
+        "model",
+        "label",
+        "accuracy",
+        "precision",
+        "recall",
+        "f1",
+        "roc_auc",
+        "confusion",
+        "cv_mean",
+        "cv_std",
+        "fit_seconds",
+    }
+    for row in comparison_rows:
+        assert set(row) == expected_keys
+        assert row["label"] == get_model_label(row["model"])
+        assert 0.7 <= row["accuracy"] <= 0.9
+        assert 0.0 <= row["f1"] <= 1.0
+        assert row["roc_auc"] is not None
+        assert row["cv_mean"] is not None
+        assert row["cv_std"] is not None
+        assert row["fit_seconds"] >= 0.0
+        assert sum(row["confusion"].values()) == 179
+
+
+def test_compare_models_sorted_by_f1_accuracy_name(comparison_rows):
+    keys = [(-row["f1"], -row["accuracy"], row["model"]) for row in comparison_rows]
+    assert keys == sorted(keys)
+
+
+def test_compare_models_cv_uses_training_rows_only(small_split, monkeypatch):
+    X_train, X_test, y_train, y_test = small_split
+    import titanic.evaluate as evaluate_module
+
+    original = evaluate_module.cross_validate_pipeline
+    seen = []
+
+    def spy(model, X, y, cv=5, random_state=42):
+        seen.append((len(X), len(y)))
+        return original(model, X, y, cv=cv, random_state=random_state)
+
+    monkeypatch.setattr(evaluate_module, "cross_validate_pipeline", spy)
+    rows = compare_models(
+        X_train,
+        y_train,
+        X_test,
+        y_test,
+        model_names=["gaussian_nb"],
+        cv=2,
+    )
+    assert len(rows) == 1
+    assert seen == [(len(X_train), len(y_train))]
+
+
+def test_compare_models_skips_cv_when_disabled(small_split):
+    X_train, X_test, y_train, y_test = small_split
+    rows = compare_models(
+        X_train,
+        y_train,
+        X_test,
+        y_test,
+        model_names=["gaussian_nb"],
+        cv=1,
+    )
+    assert len(rows) == 1
+    assert rows[0]["cv_mean"] is None
+    assert rows[0]["cv_std"] is None
+
+
+def test_compare_models_unknown_model_raises(small_split):
+    X_train, X_test, y_train, y_test = small_split
+    with pytest.raises(UnknownModelError):
+        compare_models(
+            X_train,
+            y_train,
+            X_test,
+            y_test,
+            model_names=["missing_model"],
+            cv=2,
+        )
