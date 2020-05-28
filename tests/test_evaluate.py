@@ -319,3 +319,86 @@ def test_compare_models_unknown_model_raises(small_split):
             model_names=["missing_model"],
             cv=2,
         )
+
+
+def test_format_metrics_with_title():
+    metrics = {
+        "accuracy": 0.8123,
+        "precision": 0.75,
+        "recall": 0.7,
+        "f1": 0.7241,
+        "roc_auc": 0.85,
+        "confusion": {"tn": 100, "fp": 12, "fn": 15, "tp": 30},
+    }
+    text = format_metrics(metrics, title="Logistic Regression")
+    assert text.splitlines()[0] == "Logistic Regression"
+    assert "Accuracy:  0.8123" in text
+    assert "Precision: 0.7500" in text
+    assert "Recall:    0.7000" in text
+    assert "F1:        0.7241" in text
+    assert "ROC AUC:   0.8500" in text
+    assert "TN: 100" in text and "FP: 12" in text
+    assert "FN: 15" in text and "TP: 30" in text
+
+
+def test_format_metrics_handles_missing_roc_auc():
+    metrics = {
+        "accuracy": 0.5,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "roc_auc": None,
+        "confusion": {"tn": 1, "fp": 0, "fn": 1, "tp": 0},
+    }
+    text = format_metrics(metrics)
+    assert not text.startswith("None")
+    assert "ROC AUC:   N/A" in text
+    assert "Accuracy:  0.5000" in text
+
+
+def test_format_comparison_table(comparison_rows):
+    lines = format_comparison_table(comparison_rows).splitlines()
+    assert len(lines) == len(comparison_rows) + 1
+    header = lines[0]
+    for column in (
+        "Model",
+        "Accuracy",
+        "Precision",
+        "Recall",
+        "F1",
+        "ROC AUC",
+        "CV Acc",
+        "Fit(s)",
+    ):
+        assert column in header
+    for row, line in zip(comparison_rows, lines[1:]):
+        assert line.startswith(row["label"])
+        assert f"{row['f1']:.4f}" in line
+        assert f"{row['cv_mean']:.4f}" in line
+
+
+def test_format_comparison_table_preserves_given_order(comparison_rows):
+    reversed_rows = list(reversed(comparison_rows))
+    lines = format_comparison_table(reversed_rows).splitlines()
+    labels = [row["label"] for row in reversed_rows]
+    assert [line.split("  ")[0].strip() for line in lines[1:]] == labels
+
+
+def test_format_comparison_table_handles_empty_and_missing_values():
+    rows = [
+        {
+            "model": "dummy",
+            "label": "Dummy",
+            "accuracy": 0.5,
+            "precision": 0.5,
+            "recall": 0.5,
+            "f1": 0.5,
+            "roc_auc": None,
+            "cv_mean": None,
+            "fit_seconds": 0.01,
+        }
+    ]
+    table = format_comparison_table(rows)
+    assert "N/A" in table
+    assert "Dummy" in table
+    assert format_comparison_table([]).splitlines()[0].startswith("Model")
