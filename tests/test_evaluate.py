@@ -402,3 +402,52 @@ def test_format_comparison_table_handles_empty_and_missing_values():
     assert "N/A" in table
     assert "Dummy" in table
     assert format_comparison_table([]).splitlines()[0].startswith("Model")
+
+
+def test_save_comparison_writes_json(tmp_path, comparison_rows):
+    json_path = tmp_path / "nested" / "comparison.json"
+    result = save_comparison(comparison_rows, json_path)
+    assert result is None
+    assert json_path.is_file()
+    loaded = json.loads(json_path.read_text(encoding="utf-8"))
+    assert loaded == comparison_rows
+    assert not (tmp_path / "nested" / "comparison.md").exists()
+
+
+def test_save_comparison_writes_markdown(tmp_path, comparison_rows):
+    json_path = tmp_path / "out" / "comparison.json"
+    markdown_path = tmp_path / "out" / "docs" / "comparison.md"
+    save_comparison(comparison_rows, json_path, markdown_path)
+    assert json_path.is_file()
+    assert markdown_path.is_file()
+    lines = markdown_path.read_text(encoding="utf-8").splitlines()
+    assert lines[0].startswith("| Model | Accuracy |")
+    assert set(lines[1].replace("|", " ").split()) == {"---"}
+    assert len(lines) == len(comparison_rows) + 2
+    text = "\n".join(lines)
+    for row in comparison_rows:
+        assert f"| {row['label']} |" in text
+        assert f"{row['accuracy']:.4f}" in text
+    assert "N/A" not in text
+
+
+def test_save_comparison_markdown_handles_missing_values(tmp_path):
+    rows = [
+        {
+            "model": "dummy",
+            "label": "Dummy",
+            "accuracy": 0.5,
+            "precision": 0.5,
+            "recall": 0.5,
+            "f1": 0.5,
+            "roc_auc": None,
+            "cv_mean": None,
+            "fit_seconds": 0.01,
+        }
+    ]
+    json_path = tmp_path / "comparison.json"
+    markdown_path = tmp_path / "comparison.md"
+    save_comparison(rows, json_path, markdown_path)
+    text = markdown_path.read_text(encoding="utf-8")
+    assert "N/A" in text
+    assert "| Dummy |" in text
