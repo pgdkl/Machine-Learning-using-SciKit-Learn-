@@ -1,6 +1,11 @@
 """Passenger preparation, prediction and model persistence helpers."""
 
+import math
 from pathlib import Path
+
+import pandas as pd
+
+from .data import RAW_FEATURES
 
 DEFAULT_MODEL_PATH = Path("models/titanic_model.joblib")
 
@@ -46,3 +51,134 @@ EXAMPLE_PASSENGERS = [
         "Embarked": "C",
     },
 ]
+
+
+def _validate_int(value, field, minimum=None):
+    """Coerce a whole number and optionally enforce a lower bound."""
+    if isinstance(value, bool):
+        raise ValueError(f"{field} must be an integer")
+    if isinstance(value, int):
+        number = value
+    elif isinstance(value, float):
+        if not value.is_integer():
+            raise ValueError(f"{field} must be an integer")
+        number = int(value)
+    elif isinstance(value, str) and value.strip().lstrip("+-").isdigit():
+        number = int(value.strip())
+    else:
+        raise ValueError(f"{field} must be an integer")
+    if minimum is not None and number < minimum:
+        raise ValueError(f"{field} must be at least {minimum}")
+    return number
+
+
+def _validate_number(value, field, minimum=None, maximum=None):
+    """Coerce a finite number and optionally enforce value bounds."""
+    if isinstance(value, bool):
+        raise ValueError(f"{field} must be a number")
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        raise ValueError(f"{field} must be a number") from None
+    if not math.isfinite(number):
+        raise ValueError(f"{field} must be a finite number")
+    if minimum is not None and number < minimum:
+        raise ValueError(f"{field} must be at least {minimum}")
+    if maximum is not None and number > maximum:
+        raise ValueError(f"{field} must be at most {maximum}")
+    return number
+
+
+def prepare_passenger(passenger):
+    """Validate a passenger mapping and return a one-row feature frame.
+
+    Required fields are ``Pclass`` (1, 2 or 3), ``Sex`` (``male`` or
+    ``female``), non-negative integers ``SibSp`` and ``Parch`` and a
+    non-negative ``Fare``. ``Age`` is optional (``None`` or ``""`` becomes
+    ``NaN``, otherwise 0-120). ``Embarked`` defaults to ``"S"`` and must be
+    one of ``S``, ``C`` or ``Q``. ``Name`` defaults to an empty string.
+
+    Parameters
+    ----------
+    passenger : dict
+        Passenger attributes.
+
+    Returns
+    -------
+    pandas.DataFrame
+        One-row DataFrame with columns :data:`RAW_FEATURES`.
+
+    Raises
+    ------
+    ValueError
+        If ``passenger`` is not a dict or any field is invalid.
+    """
+    if not isinstance(passenger, dict):
+        raise ValueError("Passenger must be a dictionary")
+
+    if "Pclass" not in passenger:
+        raise ValueError("Missing required field: Pclass")
+    pclass = _validate_int(passenger["Pclass"], "Pclass")
+    if pclass not in (1, 2, 3):
+        raise ValueError(f"Pclass must be one of 1, 2, 3 (got {passenger['Pclass']!r})")
+
+    if "Sex" not in passenger:
+        raise ValueError("Missing required field: Sex")
+    sex_value = passenger["Sex"]
+    if not isinstance(sex_value, str):
+        raise ValueError("Sex must be 'male' or 'female'")
+    sex = sex_value.strip().lower()
+    if sex not in ("male", "female"):
+        raise ValueError(f"Sex must be 'male' or 'female' (got {sex_value!r})")
+
+    if "SibSp" not in passenger:
+        raise ValueError("Missing required field: SibSp")
+    sibsp = _validate_int(passenger["SibSp"], "SibSp", minimum=0)
+
+    if "Parch" not in passenger:
+        raise ValueError("Missing required field: Parch")
+    parch = _validate_int(passenger["Parch"], "Parch", minimum=0)
+
+    if "Fare" not in passenger:
+        raise ValueError("Missing required field: Fare")
+    fare = _validate_number(passenger["Fare"], "Fare", minimum=0)
+
+    age_raw = passenger.get("Age")
+    if age_raw is None or (isinstance(age_raw, str) and age_raw.strip() == ""):
+        age = float("nan")
+    else:
+        age = _validate_number(age_raw, "Age", minimum=0, maximum=120)
+
+    embarked_raw = passenger.get("Embarked")
+    if embarked_raw is None or (
+        isinstance(embarked_raw, str) and embarked_raw.strip() == ""
+    ):
+        embarked = "S"
+    else:
+        if not isinstance(embarked_raw, str):
+            raise ValueError("Embarked must be one of S, C, Q")
+        embarked = embarked_raw.strip().upper()
+        if embarked not in ("S", "C", "Q"):
+            raise ValueError(
+                f"Embarked must be one of S, C, Q (got {embarked_raw!r})"
+            )
+
+    name_raw = passenger.get("Name")
+    name = "" if name_raw is None else str(name_raw)
+    ticket_raw = passenger.get("Ticket")
+    ticket = "" if ticket_raw is None else str(ticket_raw)
+    cabin = passenger.get("Cabin")
+
+    row = {
+        "Pclass": pclass,
+        "Name": name,
+        "Sex": sex,
+        "Age": age,
+        "SibSp": sibsp,
+        "Parch": parch,
+        "Ticket": ticket,
+        "Fare": fare,
+        "Cabin": cabin,
+        "Embarked": embarked,
+    }
+    return pd.DataFrame([row], columns=RAW_FEATURES)
