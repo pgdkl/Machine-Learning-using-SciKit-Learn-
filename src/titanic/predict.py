@@ -182,3 +182,40 @@ def prepare_passenger(passenger):
         "Embarked": embarked,
     }
     return pd.DataFrame([row], columns=RAW_FEATURES)
+
+
+def predict_passenger(fitted_pipeline, passenger):
+    """Predict survival for a single passenger dictionary.
+
+    Parameters
+    ----------
+    fitted_pipeline : estimator or pipeline
+        Fitted model accepting raw passenger features.
+    passenger : dict
+        Passenger attributes validated by :func:`prepare_passenger`.
+
+    Returns
+    -------
+    dict
+        ``prediction`` (``'survived'``/``'did_not_survive'``), boolean
+        ``survived``, ``probability`` (rounded to 4 decimals or ``None``)
+        and display ``label``.
+    """
+    features = prepare_passenger(passenger)
+    prediction = int(fitted_pipeline.predict(features)[0])
+    survived = bool(prediction == 1)
+
+    probability = None
+    if hasattr(fitted_pipeline, "predict_proba"):
+        try:
+            proba = fitted_pipeline.predict_proba(features)
+            probability = round(float(proba[0, 1]), 4)
+        except (AttributeError, NotImplementedError):
+            probability = None
+
+    return {
+        "prediction": "survived" if survived else "did_not_survive",
+        "survived": survived,
+        "probability": probability,
+        "label": "Survived" if survived else "Did not survive",
+    }
