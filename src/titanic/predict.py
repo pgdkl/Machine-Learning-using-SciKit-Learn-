@@ -5,7 +5,16 @@ from pathlib import Path
 
 import pandas as pd
 
-from .data import RAW_FEATURES
+from .data import (
+    DATA_PATH,
+    RAW_FEATURES,
+    load_data,
+    make_train_test_split,
+    split_features_target,
+)
+from .evaluate import cross_validate_pipeline, evaluate_model
+from .features import build_pipeline
+from .models import build_model, get_model_label
 
 DEFAULT_MODEL_PATH = Path("models/titanic_model.joblib")
 
@@ -218,4 +227,35 @@ def predict_passenger(fitted_pipeline, passenger):
         "survived": survived,
         "probability": probability,
         "label": "Survived" if survived else "Did not survive",
+    }
+
+
+def train_final_model(model_name="random_forest", data_path=DATA_PATH, random_state=42):
+    """Train the selected model pipeline on all available passenger rows.
+
+    Parameters
+    ----------
+    model_name : str, optional
+        Registered model name. Defaults to ``'random_forest'``.
+    data_path : str or pathlib.Path, optional
+        CSV file location. Defaults to :data:`DATA_PATH`.
+    random_state : int, optional
+        Seed for reproducible estimators. Defaults to ``42``.
+
+    Returns
+    -------
+    dict
+        ``model_name``, fitted ``pipeline``, ``training_rows`` and a copy of
+        ``features`` (raw feature column names).
+    """
+    estimator = build_model(model_name, random_state=random_state)
+    df = load_data(data_path)
+    X, y = split_features_target(df)
+    pipeline = build_pipeline(estimator)
+    pipeline.fit(X, y)
+    return {
+        "model_name": model_name,
+        "pipeline": pipeline,
+        "training_rows": int(len(df)),
+        "features": list(RAW_FEATURES),
     }
