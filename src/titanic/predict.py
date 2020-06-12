@@ -259,3 +259,65 @@ def train_final_model(model_name="random_forest", data_path=DATA_PATH, random_st
         "training_rows": int(len(df)),
         "features": list(RAW_FEATURES),
     }
+
+
+def train_and_evaluate(
+    model_name="random_forest",
+    data_path=DATA_PATH,
+    test_size=0.2,
+    random_state=42,
+    cv=5,
+):
+    """Train on a train/test split, evaluate and cross-validate a model.
+
+    Parameters
+    ----------
+    model_name : str, optional
+        Registered model name. Defaults to ``'random_forest'``.
+    data_path : str or pathlib.Path, optional
+        CSV file location. Defaults to :data:`DATA_PATH`.
+    test_size : float, optional
+        Held-out fraction of the data. Defaults to ``0.2``.
+    random_state : int, optional
+        Seed for splitting, model building and CV. Defaults to ``42``.
+    cv : int, optional
+        Number of cross-validation folds on the training split. Defaults to
+        ``5``.
+
+    Returns
+    -------
+    dict
+        ``model_name``, ``label``, ``metrics``, ``cv`` summary and the fitted
+        ``pipeline``.
+    """
+    estimator = build_model(model_name, random_state=random_state)
+    df = load_data(data_path)
+    X, y = split_features_target(df)
+    X_train, X_test, y_train, y_test = make_train_test_split(
+        X,
+        y,
+        test_size=test_size,
+        random_state=random_state,
+    )
+    pipeline = build_pipeline(estimator)
+    pipeline.fit(X_train, y_train)
+    metrics = evaluate_model(pipeline, X_test, y_test)
+
+    if cv is not None and cv >= 2:
+        cv_result = cross_validate_pipeline(
+            build_model(model_name, random_state=random_state),
+            X_train,
+            y_train,
+            cv=cv,
+            random_state=random_state,
+        )
+    else:
+        cv_result = {"scores": [], "mean": None, "std": None}
+
+    return {
+        "model_name": model_name,
+        "label": get_model_label(model_name),
+        "metrics": metrics,
+        "cv": cv_result,
+        "pipeline": pipeline,
+    }
