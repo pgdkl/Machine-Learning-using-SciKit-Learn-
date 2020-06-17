@@ -3,6 +3,7 @@
 import math
 from pathlib import Path
 
+import joblib
 import pandas as pd
 
 from .data import (
@@ -321,3 +322,42 @@ def train_and_evaluate(
         "cv": cv_result,
         "pipeline": pipeline,
     }
+
+
+def save_model(pipeline, path=DEFAULT_MODEL_PATH):
+    """Persist a fitted pipeline with joblib, creating parent directories.
+
+    Parameters
+    ----------
+    pipeline : sklearn estimator or pipeline
+        Fitted model to persist.
+    path : str or pathlib.Path, optional
+        Destination file. Defaults to :data:`DEFAULT_MODEL_PATH`.
+    """
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    joblib.dump(pipeline, path)
+
+
+def load_model(path=DEFAULT_MODEL_PATH):
+    """Load a persisted pipeline with joblib.
+
+    Parameters
+    ----------
+    path : str or pathlib.Path, optional
+        Model file. Defaults to :data:`DEFAULT_MODEL_PATH`.
+
+    Returns
+    -------
+    sklearn estimator or pipeline
+        Loaded fitted model.
+
+    Raises
+    ------
+    FileNotFoundError
+        If ``path`` does not exist.
+    """
+    path = Path(path)
+    if not path.exists():
+        raise FileNotFoundError(f"Model file not found: {path}")
+    return joblib.load(path)
