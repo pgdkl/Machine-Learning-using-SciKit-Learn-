@@ -1,0 +1,111 @@
+"""Tests for titanic.predict."""
+
+import math
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from titanic.data import RAW_FEATURES
+from titanic.features import build_pipeline
+from titanic.models import UnknownModelError, build_model
+from titanic.predict import (
+    DEFAULT_MODEL_PATH,
+    EXAMPLE_PASSENGERS,
+    load_model,
+    predict_passenger,
+    prepare_passenger,
+    save_model,
+    train_and_evaluate,
+    train_final_model,
+)
+
+
+def test_default_model_path():
+    assert DEFAULT_MODEL_PATH == Path("models/titanic_model.joblib")
+
+
+def test_example_passengers_are_valid():
+    assert len(EXAMPLE_PASSENGERS) >= 4
+    expected_keys = {
+        "profile",
+        "Pclass",
+        "Sex",
+        "Age",
+        "SibSp",
+        "Parch",
+        "Fare",
+        "Embarked",
+    }
+    profiles = set()
+    for passenger in EXAMPLE_PASSENGERS:
+        assert expected_keys.issubset(passenger)
+        assert passenger["profile"] not in profiles
+        profiles.add(passenger["profile"])
+        frame = prepare_passenger(passenger)
+        assert len(frame) == 1
+        assert frame.loc[0, "Pclass"] == passenger["Pclass"]
+
+
+def test_prepare_passenger_required_fields_and_defaults():
+    frame = prepare_passenger(
+        {"Pclass": 1, "Sex": "female", "SibSp": 0, "Parch": 0, "Fare": 80.0}
+    )
+    assert isinstance(frame, pd.DataFrame)
+    assert len(frame) == 1
+    assert list(frame.columns) == RAW_FEATURES
+    row = frame.iloc[0]
+    assert row["Pclass"] == 1
+    assert row["Sex"] == "female"
+    assert row["SibSp"] == 0
+    assert row["Parch"] == 0
+    assert row["Fare"] == pytest.approx(80.0)
+    assert math.isnan(row["Age"])
+    assert row["Embarked"] == "S"
+    assert row["Name"] == ""
+    assert row["Ticket"] == ""
+    assert row["Cabin"] is None
+
+
+def test_prepare_passenger_optional_fields():
+    frame = prepare_passenger(
+        {
+            "Pclass": 3,
+            "Name": "Doe, Mr. John",
+            "Sex": "male",
+            "Age": 30,
+            "SibSp": 1,
+            "Parch": 2,
+            "Ticket": "T123",
+            "Fare": 15.5,
+            "Cabin": "C22",
+            "Embarked": "q",
+        }
+    )
+    row = frame.iloc[0]
+    assert row["Name"] == "Doe, Mr. John"
+    assert row["Age"] == 30
+    assert row["Ticket"] == "T123"
+    assert row["Cabin"] == "C22"
+    assert row["Embarked"] == "Q"
+
+    empty_age = prepare_passenger(
+        {
+            "Pclass": 2,
+            "Sex": "male",
+            "SibSp": 0,
+            "Parch": 0,
+            "Fare": 12.0,
+            "Age": "",
+            "Embarked": "",
+        }
+    )
+    assert math.isnan(empty_age.loc[0, "Age"])
+    assert empty_age.loc[0, "Embarked"] == "S"
+
+    boundary = prepare_passenger(
+        {"Pclass": 1, "Sex": "male", "SibSp": 0, "Parch": 0, "Fare": 0, "Age": 120}
+    )
+    assert boundary.loc[0, "Age"] == 120
+    assert boundary.loc[0, "Fare"] == 0.0
