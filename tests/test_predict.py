@@ -109,3 +109,81 @@ def test_prepare_passenger_optional_fields():
     )
     assert boundary.loc[0, "Age"] == 120
     assert boundary.loc[0, "Fare"] == 0.0
+
+
+@pytest.mark.parametrize("passenger", [None, "passenger", 42, ["Pclass", 1]])
+def test_prepare_passenger_rejects_non_dict(passenger):
+    with pytest.raises(ValueError, match="dictionary"):
+        prepare_passenger(passenger)
+
+
+@pytest.mark.parametrize(
+    "value",
+    [0, 4, "first", 1.5, True],
+)
+def test_prepare_passenger_rejects_invalid_pclass(value):
+    passenger = {
+        "Pclass": value,
+        "Sex": "female",
+        "SibSp": 0,
+        "Parch": 0,
+        "Fare": 10.0,
+    }
+    with pytest.raises(ValueError, match="Pclass"):
+        prepare_passenger(passenger)
+
+
+@pytest.mark.parametrize("sex", ["other", "M", "", None, 1])
+def test_prepare_passenger_rejects_invalid_sex(sex):
+    passenger = {"Pclass": 1, "Sex": sex, "SibSp": 0, "Parch": 0, "Fare": 10.0}
+    with pytest.raises(ValueError, match="Sex"):
+        prepare_passenger(passenger)
+
+
+@pytest.mark.parametrize(
+    "updates",
+    [
+        {"SibSp": -1},
+        {"SibSp": 1.5},
+        {"SibSp": "two"},
+        {"Parch": -2},
+        {"Parch": 0.5},
+        {"Parch": None},
+        {"Fare": -1.0},
+        {"Fare": "free"},
+        {"Fare": float("nan")},
+        {"Fare": float("inf")},
+        {"Age": -1},
+        {"Age": 121},
+        {"Age": "unknown"},
+        {"Age": True},
+        {"Embarked": "X"},
+        {"Embarked": "SX"},
+        {"Embarked": 5},
+    ],
+)
+def test_prepare_passenger_rejects_invalid_field_values(updates):
+    passenger = {
+        "Pclass": 1,
+        "Sex": "female",
+        "SibSp": 0,
+        "Parch": 0,
+        "Fare": 10.0,
+    }
+    passenger.update(updates)
+    with pytest.raises(ValueError):
+        prepare_passenger(passenger)
+
+
+@pytest.mark.parametrize("missing", ["Pclass", "Sex", "SibSp", "Parch", "Fare"])
+def test_prepare_passenger_requires_core_fields(missing):
+    passenger = {
+        "Pclass": 1,
+        "Sex": "female",
+        "SibSp": 0,
+        "Parch": 0,
+        "Fare": 10.0,
+    }
+    del passenger[missing]
+    with pytest.raises(ValueError, match=missing):
+        prepare_passenger(passenger)
