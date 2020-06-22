@@ -187,3 +187,57 @@ def test_prepare_passenger_requires_core_fields(missing):
     del passenger[missing]
     with pytest.raises(ValueError, match=missing):
         prepare_passenger(passenger)
+
+
+@pytest.fixture(scope="module")
+def fitted_logistic(small_split):
+    X_train, X_test, y_train, y_test = small_split
+    pipeline = build_pipeline(build_model("logistic_regression", random_state=42))
+    pipeline.fit(X_train, y_train)
+    return pipeline
+
+
+def test_predict_passenger_returns_expected_structure(fitted_logistic):
+    result = predict_passenger(fitted_logistic, EXAMPLE_PASSENGERS[0])
+    assert set(result) == {"prediction", "survived", "probability", "label"}
+    assert isinstance(result["survived"], bool)
+    assert result["prediction"] in {"survived", "did_not_survive"}
+    assert result["label"] in {"Survived", "Did not survive"}
+    assert (result["prediction"] == "survived") is result["survived"]
+    assert (result["label"] == "Survived") is result["survived"]
+    assert isinstance(result["probability"], float)
+    assert 0.0 <= result["probability"] <= 1.0
+    assert result["probability"] == round(result["probability"], 4)
+
+
+def test_predict_passenger_matches_pipeline_predictions(fitted_logistic):
+    results = [predict_passenger(fitted_logistic, p) for p in EXAMPLE_PASSENGERS]
+    assert len(results) == len(EXAMPLE_PASSENGERS)
+    assert results[0]["survived"] is True
+    assert results[1]["survived"] is False
+    for passenger, result in zip(EXAMPLE_PASSENGERS, results):
+        frame = prepare_passenger(passenger)
+        expected = int(fitted_logistic.predict(frame)[0])
+        assert result["survived"] is bool(expected == 1)
+        proba = float(fitted_logistic.predict_proba(frame)[0, 1])
+        assert result["probability"] == pytest.approx(round(proba, 4))
+
+
+def test_predict_passenger_without_probabilities_returns_none(small_split):
+    X_train, X_test, y_train, y_test = small_split
+    pipeline = build_pipeline(build_model("linear_svc"))
+    pipeline.fit(X_train, y_train)
+    result = predict_passenger(pipeline, EXAMPLE_PASSENGERS[0])
+    assert result["probability"] is None
+    assert isinstance(result["survived"], bool)
+    assert result["prediction"] in {"survived", "did_not_survive"}
+
+
+def test_predict_passenger_invalid_input_raises(fitted_logistic):
+    with pytest.raises(ValueError):
+        predict_passenger(
+            fitted_logistic,
+            {"Pclass": 9, "Sex": "female", "SibSp": 0, "Parch": 0, "Fare": 10.0},
+        )
+    with pytest.raises(ValueError):
+        predict_passenger(fitted_logistic, "not a dict")
