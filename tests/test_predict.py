@@ -241,3 +241,62 @@ def test_predict_passenger_invalid_input_raises(fitted_logistic):
         )
     with pytest.raises(ValueError):
         predict_passenger(fitted_logistic, "not a dict")
+
+
+def test_train_final_model_trains_on_all_rows():
+    result = train_final_model(model_name="logistic_regression", random_state=42)
+    assert result["model_name"] == "logistic_regression"
+    assert result["training_rows"] == 891
+    assert result["features"] == RAW_FEATURES
+    assert result["features"] is not RAW_FEATURES
+    predictions = result["pipeline"].predict(prepare_passenger(EXAMPLE_PASSENGERS[0]))
+    assert predictions.shape == (1,)
+    assert int(predictions[0]) in (0, 1)
+
+
+def test_train_final_model_errors(tmp_path):
+    with pytest.raises(UnknownModelError):
+        train_final_model(model_name="does_not_exist")
+    with pytest.raises(FileNotFoundError):
+        train_final_model(
+            model_name="logistic_regression",
+            data_path=tmp_path / "missing.csv",
+        )
+
+
+def test_train_and_evaluate_returns_metrics_and_cv():
+    result = train_and_evaluate(model_name="logistic_regression", cv=3, random_state=42)
+    assert set(result) == {"model_name", "label", "metrics", "cv", "pipeline"}
+    assert result["model_name"] == "logistic_regression"
+    assert result["label"] == "Logistic Regression"
+    metrics = result["metrics"]
+    assert set(metrics) == {
+        "accuracy",
+        "precision",
+        "recall",
+        "f1",
+        "roc_auc",
+        "confusion",
+    }
+    assert 0.75 <= metrics["accuracy"] <= 0.9
+    assert 0.8 <= metrics["roc_auc"] <= 0.95
+    cv = result["cv"]
+    assert set(cv) == {"scores", "mean", "std"}
+    assert len(cv["scores"]) == 3
+    assert 0.75 < cv["mean"] <= 1.0
+    sample = prepare_passenger(EXAMPLE_PASSENGERS[0])
+    assert result["pipeline"].predict(sample).shape == (1,)
+
+
+def test_train_and_evaluate_custom_test_size_and_cv():
+    result = train_and_evaluate(
+        model_name="decision_tree",
+        test_size=0.25,
+        random_state=7,
+        cv=2,
+    )
+    assert result["label"] == "Decision Tree"
+    assert sum(result["metrics"]["confusion"].values()) == 223
+    assert len(result["cv"]["scores"]) == 2
+    with pytest.raises(UnknownModelError):
+        train_and_evaluate(model_name="missing_model")
