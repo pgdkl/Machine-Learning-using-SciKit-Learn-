@@ -300,3 +300,37 @@ def test_train_and_evaluate_custom_test_size_and_cv():
     assert len(result["cv"]["scores"]) == 2
     with pytest.raises(UnknownModelError):
         train_and_evaluate(model_name="missing_model")
+
+
+def test_save_and_load_model_round_trip(tmp_path):
+    result = train_final_model(model_name="logistic_regression", random_state=42)
+    model_path = tmp_path / "nested" / "models" / "titanic.joblib"
+    save_model(result["pipeline"], model_path)
+    assert model_path.is_file()
+    assert model_path.stat().st_size > 0
+    loaded = load_model(model_path)
+    sample = prepare_passenger(EXAMPLE_PASSENGERS[0])
+    assert np.allclose(
+        result["pipeline"].predict_proba(sample),
+        loaded.predict_proba(sample),
+    )
+    assert (
+        result["pipeline"].predict(sample).tolist()
+        == loaded.predict(sample).tolist()
+    )
+
+
+def test_load_model_missing_file_raises(tmp_path):
+    with pytest.raises(FileNotFoundError):
+        load_model(tmp_path / "missing.joblib")
+
+
+def test_save_model_default_path_uses_parent_directory(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    result = train_final_model(model_name="logistic_regression")
+    save_model(result["pipeline"])
+    default_path = tmp_path / DEFAULT_MODEL_PATH
+    assert default_path.is_file()
+    loaded = load_model(default_path)
+    sample = prepare_passenger(EXAMPLE_PASSENGERS[0])
+    assert loaded.predict(sample).shape == (1,)
