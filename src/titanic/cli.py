@@ -5,6 +5,8 @@ import sys
 
 from . import __version__
 from .data import dataset_overview
+from .evaluate import format_metrics
+from .predict import train_and_evaluate
 
 
 def build_parser():
@@ -25,6 +27,20 @@ def build_parser():
         help="Show dataset summary statistics",
     )
     overview_parser.set_defaults(func=command_overview)
+
+    evaluate_parser = subparsers.add_parser(
+        "evaluate",
+        help="Train, evaluate and cross-validate one model",
+    )
+    evaluate_parser.add_argument(
+        "--model",
+        default="logistic_regression",
+        help="Registered model name (default: logistic_regression)",
+    )
+    evaluate_parser.add_argument("--test-size", type=float, default=0.2)
+    evaluate_parser.add_argument("--random-state", type=int, default=42)
+    evaluate_parser.add_argument("--cv", type=int, default=5)
+    evaluate_parser.set_defaults(func=command_evaluate)
     return parser
 
 
@@ -49,6 +65,26 @@ def command_overview(args):
     print("Embarked counts:")
     for port, count in overview["embarked_counts"].items():
         print(f"  {port}: {count}")
+    return 0
+
+
+def command_evaluate(args):
+    """Evaluate a single model on a stratified train/test split."""
+    result = train_and_evaluate(
+        model_name=args.model,
+        test_size=args.test_size,
+        random_state=args.random_state,
+        cv=args.cv,
+    )
+    print(format_metrics(result["metrics"], title=result["label"]))
+    cv = result["cv"]
+    if cv["mean"] is None:
+        print("Cross-validation: skipped")
+    else:
+        print(
+            f"Cross-validation accuracy: {cv['mean']:.4f} "
+            f"+/- {cv['std']:.4f} ({len(cv['scores'])} folds)"
+        )
     return 0
 
 
