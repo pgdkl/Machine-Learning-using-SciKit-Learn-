@@ -2,10 +2,21 @@
 
 import argparse
 import sys
+from pathlib import Path
 
 from . import __version__
-from .data import dataset_overview
-from .evaluate import format_metrics
+from .data import (
+    dataset_overview,
+    load_data,
+    make_train_test_split,
+    split_features_target,
+)
+from .evaluate import (
+    compare_models,
+    format_comparison_table,
+    format_metrics,
+    save_comparison,
+)
 from .predict import train_and_evaluate
 
 
@@ -41,6 +52,24 @@ def build_parser():
     evaluate_parser.add_argument("--random-state", type=int, default=42)
     evaluate_parser.add_argument("--cv", type=int, default=5)
     evaluate_parser.set_defaults(func=command_evaluate)
+
+    compare_parser = subparsers.add_parser(
+        "compare",
+        help="Compare all registered models on a train/test split",
+    )
+    compare_parser.add_argument("--cv", type=int, default=5)
+    compare_parser.add_argument("--random-state", type=int, default=42)
+    compare_parser.add_argument(
+        "--output",
+        default=None,
+        help="Write the JSON comparison to this path",
+    )
+    compare_parser.add_argument(
+        "--markdown",
+        default=None,
+        help="Write a Markdown comparison table to this path",
+    )
+    compare_parser.set_defaults(func=command_compare)
     return parser
 
 
@@ -85,6 +114,36 @@ def command_evaluate(args):
             f"Cross-validation accuracy: {cv['mean']:.4f} "
             f"+/- {cv['std']:.4f} ({len(cv['scores'])} folds)"
         )
+    return 0
+
+
+def command_compare(args):
+    """Compare all registered models on a train/test split."""
+    df = load_data()
+    X, y = split_features_target(df)
+    X_train, X_test, y_train, y_test = make_train_test_split(
+        X,
+        y,
+        random_state=args.random_state,
+    )
+    rows = compare_models(
+        X_train,
+        y_train,
+        X_test,
+        y_test,
+        cv=args.cv,
+        random_state=args.random_state,
+    )
+    print(format_comparison_table(rows))
+    if args.output or args.markdown:
+        if args.output:
+            json_path = Path(args.output)
+        else:
+            json_path = Path(args.markdown).with_suffix(".json")
+        save_comparison(rows, json_path, args.markdown)
+        print(f"Saved comparison: {json_path}")
+        if args.markdown:
+            print(f"Saved markdown: {args.markdown}")
     return 0
 
 
