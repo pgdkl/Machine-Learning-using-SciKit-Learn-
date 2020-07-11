@@ -17,7 +17,13 @@ from .evaluate import (
     format_metrics,
     save_comparison,
 )
-from .predict import train_and_evaluate
+from .models import get_model_label
+from .predict import (
+    DEFAULT_MODEL_PATH,
+    save_model,
+    train_and_evaluate,
+    train_final_model,
+)
 
 
 def build_parser():
@@ -70,6 +76,15 @@ def build_parser():
         help="Write a Markdown comparison table to this path",
     )
     compare_parser.set_defaults(func=command_compare)
+
+    train_parser = subparsers.add_parser(
+        "train",
+        help="Train and save the final model on all rows",
+    )
+    train_parser.add_argument("--model", default="random_forest")
+    train_parser.add_argument("--output", default=str(DEFAULT_MODEL_PATH))
+    train_parser.add_argument("--random-state", type=int, default=42)
+    train_parser.set_defaults(func=command_train)
     return parser
 
 
@@ -144,6 +159,19 @@ def command_compare(args):
         print(f"Saved comparison: {json_path}")
         if args.markdown:
             print(f"Saved markdown: {args.markdown}")
+    return 0
+
+
+def command_train(args):
+    """Train the final model on all rows and persist it."""
+    result = train_final_model(
+        model_name=args.model,
+        random_state=args.random_state,
+    )
+    save_model(result["pipeline"], args.output)
+    print(f"Model: {get_model_label(result['model_name'])}")
+    print(f"Training rows: {result['training_rows']}")
+    print(f"Saved model to: {args.output}")
     return 0
 
 
