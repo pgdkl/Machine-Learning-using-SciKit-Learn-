@@ -1,6 +1,7 @@
 """Command-line interface for the Titanic survival project."""
 
 import argparse
+import json
 import sys
 from pathlib import Path
 
@@ -17,9 +18,12 @@ from .evaluate import (
     format_metrics,
     save_comparison,
 )
-from .models import get_model_label
+from .models import UnknownModelError, get_model_label
 from .predict import (
     DEFAULT_MODEL_PATH,
+    EXAMPLE_PASSENGERS,
+    load_model,
+    predict_passenger,
     save_model,
     train_and_evaluate,
     train_final_model,
@@ -85,6 +89,56 @@ def build_parser():
     train_parser.add_argument("--output", default=str(DEFAULT_MODEL_PATH))
     train_parser.add_argument("--random-state", type=int, default=42)
     train_parser.set_defaults(func=command_train)
+
+    predict_parser = subparsers.add_parser(
+        "predict",
+        help="Predict survival for one or more passengers",
+    )
+    predict_parser.add_argument(
+        "--model-path",
+        default=None,
+        help="Load a persisted model joblib instead of training",
+    )
+    predict_parser.add_argument(
+        "--train",
+        action="store_true",
+        help="Train the selected model in memory before predicting",
+    )
+    predict_parser.add_argument(
+        "--model",
+        default="random_forest",
+        help="Registered model name used when training",
+    )
+    predict_parser.add_argument(
+        "--input",
+        dest="input_path",
+        default=None,
+        help="JSON file containing a passenger object or list of objects",
+    )
+    predict_parser.add_argument(
+        "--examples",
+        action="store_true",
+        help="Predict for the built-in example passengers",
+    )
+    predict_parser.add_argument("--name", default=None)
+    predict_parser.add_argument("--pclass", type=int, choices=[1, 2, 3], default=None)
+    predict_parser.add_argument(
+        "--sex",
+        type=str.lower,
+        choices=["male", "female"],
+        default=None,
+    )
+    predict_parser.add_argument("--age", type=float, default=None)
+    predict_parser.add_argument("--sibsp", type=int, default=0)
+    predict_parser.add_argument("--parch", type=int, default=0)
+    predict_parser.add_argument("--fare", type=float, default=32.0)
+    predict_parser.add_argument(
+        "--embarked",
+        type=str.upper,
+        choices=["S", "C", "Q"],
+        default="S",
+    )
+    predict_parser.set_defaults(func=command_predict)
     return parser
 
 
@@ -175,11 +229,79 @@ def command_train(args):
     return 0
 
 
+def _load_input_passengers(path):
+    """Load a passenger object or list of objects from a JSON file."""
+    input_path = Path(path)
+    with input_path.open("r", encoding="utf-8") as handle:
+        payload = json.load(handle)
+    if isinstance(payload, dict):
+        return payload, False
+    if isinstance(payload, list):
+        if not all(isinstance(item, dict) for item in payload):
+            raise ValueError("JSON input list must contain passenger objects")
+        return payload, True
+    raise ValueError("JSON input must be an object or a list of objects")
+
+
+def command_predict(args):
+    """Predict survival for example, JSON or flag-provided passengers."""
+    if args.model_path:
+        pipeline = load_model(args.model_path)
+    else:
+        # Either --train or the default behaviour trains the model in memory.
+        pipeline = train_final_model(model_name=args.model)["pipeline"]
+
+    if args.examples:
+        results = []
+        for passenger in EXAMPLE_PASSENGERS:
+            prediction = predict_passenger(pipeline, passenger)
+            results.append({"profile": passenger["profile"], **prediction})
+        print(json.dumps(results, indent=2))
+        return 0
+
+    if args.input_path:
+        passengers, is_list = _load_input_passengers(args.input_path)
+        if is_list:
+            results = []
+            for passenger in passengers:
+                prediction = predict_passenger(pipeline, passenger)
+                if "profile" in passenger:
+                    prediction = {"profile": passenger["profile"], **prediction}
+                results.append(prediction)
+            print(json.dumps(results, indent=2))
+        else:
+            print(json.dumps(predict_passenger(pipeline, passengers), indent=2))
+        return 0
+
+    if args.pclass is None or args.sex is None:
+        raise ValueError(
+            "Provide --examples, --input, or at least --pclass and --sex"
+        )
+    passenger = {
+        "Pclass": args.pclass,
+        "Sex": args.sex,
+        "SibSp": args.sibsp,
+        "Parch": args.parch,
+        "Fare": args.fare,
+        "Embarked": args.embarked,
+    }
+    if args.name is not None:
+        passenger["Name"] = args.name
+    if args.age is not None:
+        passenger["Age"] = args.age
+    print(json.dumps(predict_passenger(pipeline, passenger), indent=2))
+    return 0
+
+
 def main(argv=None):
     """Run the CLI and return a process exit code."""
     parser = build_parser()
     args = parser.parse_args(argv)
-    return args.func(args)
+    try:
+        return args.func(args)
+    except (ValueError, FileNotFoundError, UnknownModelError) as error:
+        print(f"Error: {error}", file=sys.stderr)
+        return 1
 
 
 if __name__ == "__main__":
