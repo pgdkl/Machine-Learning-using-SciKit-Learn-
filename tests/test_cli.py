@@ -65,3 +65,110 @@ def test_evaluate_command_custom_options(capsys):
     assert exit_code == 0
     assert "Decision Tree" in captured.out
     assert "(2 folds)" in captured.out
+
+
+def test_compare_command_prints_table(monkeypatch, capsys):
+    calls = {}
+    real_compare = cli.compare_models
+
+    def spy(
+        X_train,
+        y_train,
+        X_test,
+        y_test,
+        model_names=None,
+        cv=5,
+        random_state=42,
+    ):
+        calls["cv"] = cv
+        calls["rows"] = (len(X_train), len(X_test))
+        return real_compare(
+            X_train,
+            y_train,
+            X_test,
+            y_test,
+            model_names=["logistic_regression", "decision_tree"],
+            cv=2,
+            random_state=random_state,
+        )
+
+    monkeypatch.setattr(cli, "compare_models", spy)
+    exit_code = cli.main(["compare", "--cv", "2", "--random-state", "7"])
+    captured = capsys.readouterr()
+    assert exit_code == 0
+    assert captured.err == ""
+    assert calls["cv"] == 2
+    assert calls["rows"] == (712, 179)
+    output = captured.out
+    assert "Model" in output
+    assert "Accuracy" in output
+    assert "F1" in output
+    assert "CV Acc" in output
+    assert "Fit(s)" in output
+    assert "Logistic Regression" in output or "Decision Tree" in output
+    lines = [line for line in output.strip().splitlines() if line.strip()]
+    assert len(lines) == 3
+
+
+@pytest.fixture
+def fast_compare(monkeypatch):
+    real_compare = cli.compare_models
+
+    def limited_compare(
+        X_train,
+        y_train,
+        X_test,
+        y_test,
+        model_names=None,
+        cv=5,
+        random_state=42,
+    ):
+        return real_compare(
+            X_train,
+            y_train,
+            X_test,
+            y_test,
+            model_names=["logistic_regression", "decision_tree", "gaussian_nb"],
+            cv=2,
+            random_state=random_state,
+        )
+
+    monkeypatch.setattr(cli, "compare_models", limited_compare)
+    return limited_compare
+
+
+def test_compare_command_writes_json_and_markdown(tmp_path, fast_compare, capsys):
+    json_path = tmp_path / "out" / "comparison.json"
+    markdown_path = tmp_path / "out" / "comparison.md"
+    exit_code = cli.main(
+        [
+            "compare",
+            "--cv",
+            "2",
+            "--output",
+            str(json_path),
+            "--markdown",
+            str(markdown_path),
+        ]
+    )
+    captured = capsys.readouterr()
+    assert exit_code == 0
+    assert json_path.is_file()
+    assert markdown_path.is_file()
+    rows = json.loads(json_path.read_text(encoding="utf-8"))
+    assert len(rows) == 3
+    assert {"model", "label", "accuracy", "f1", "confusion", "cv_mean"} <= set(rows[0])
+    markdown = markdown_path.read_text(encoding="utf-8")
+    assert markdown.startswith("| Model | Accuracy |")
+    assert "Gaussian Naive Bayes" in markdown
+    assert "Saved comparison:" in captured.out
+
+
+def test_compare_command_markdown_only_creates_json(tmp_path, fast_compare, capsys):
+    markdown_path = tmp_path / "only" / "comparison.md"
+    exit_code = cli.main(["compare", "--cv", "2", "--markdown", str(markdown_path)])
+    captured = capsys.readouterr()
+    assert exit_code == 0
+    assert markdown_path.is_file()
+    assert (tmp_path / "only" / "comparison.json").is_file()
+    assert "Saved comparison:" in captured.out
