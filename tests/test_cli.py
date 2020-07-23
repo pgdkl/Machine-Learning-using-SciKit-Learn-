@@ -172,3 +172,42 @@ def test_compare_command_markdown_only_creates_json(tmp_path, fast_compare, caps
     assert markdown_path.is_file()
     assert (tmp_path / "only" / "comparison.json").is_file()
     assert "Saved comparison:" in captured.out
+
+
+def test_train_command_writes_model(tmp_path, capsys):
+    model_path = tmp_path / "artifacts" / "model.joblib"
+    exit_code = cli.main(
+        [
+            "train",
+            "--model",
+            "logistic_regression",
+            "--output",
+            str(model_path),
+            "--random-state",
+            "42",
+        ]
+    )
+    captured = capsys.readouterr()
+    assert exit_code == 0
+    assert captured.err == ""
+    assert model_path.is_file()
+    assert "Logistic Regression" in captured.out
+    assert "Training rows: 891" in captured.out
+    assert str(model_path) in captured.out
+    pipeline = load_model(model_path)
+    sample = prepare_passenger(EXAMPLE_PASSENGERS[0])
+    assert pipeline.predict(sample).shape == (1,)
+
+
+def test_train_command_default_model_path(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    exit_code = cli.main(["train"])
+    captured = capsys.readouterr()
+    assert exit_code == 0
+    assert "Random Forest" in captured.out
+    assert "891" in captured.out
+    default_path = tmp_path / "models" / "titanic_model.joblib"
+    assert default_path.is_file()
+    assert load_model(default_path).predict(
+        prepare_passenger(EXAMPLE_PASSENGERS[0])
+    ).shape == (1,)
