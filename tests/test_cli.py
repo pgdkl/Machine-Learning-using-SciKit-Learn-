@@ -211,3 +211,162 @@ def test_train_command_default_model_path(tmp_path, monkeypatch, capsys):
     assert load_model(default_path).predict(
         prepare_passenger(EXAMPLE_PASSENGERS[0])
     ).shape == (1,)
+
+
+def test_predict_examples_command(capsys):
+    exit_code = cli.main(["predict", "--examples", "--model", "logistic_regression"])
+    captured = capsys.readouterr()
+    assert exit_code == 0
+    assert captured.err == ""
+    payload = json.loads(captured.out)
+    assert isinstance(payload, list)
+    assert len(payload) == len(EXAMPLE_PASSENGERS)
+    first = payload[0]
+    assert first["profile"] == EXAMPLE_PASSENGERS[0]["profile"]
+    assert set(first) == {
+        "profile",
+        "prediction",
+        "survived",
+        "probability",
+        "label",
+    }
+    assert first["survived"] is True
+    assert all("prediction" in item for item in payload)
+
+
+def test_predict_input_json_object_and_list(tmp_path, capsys):
+    single = tmp_path / "passenger.json"
+    single.write_text(
+        json.dumps(
+            {
+                "Pclass": 1,
+                "Sex": "female",
+                "Age": 28,
+                "SibSp": 0,
+                "Parch": 0,
+                "Fare": 80.0,
+                "Embarked": "C",
+            }
+        ),
+        encoding="utf-8",
+    )
+    exit_code = cli.main(
+        ["predict", "--model", "logistic_regression", "--input", str(single)]
+    )
+    captured = capsys.readouterr()
+    assert exit_code == 0
+    result = json.loads(captured.out)
+    assert isinstance(result, dict)
+    assert result["survived"] is True
+    assert result["prediction"] == "survived"
+
+    batch = tmp_path / "passengers.json"
+    batch.write_text(
+        json.dumps(
+            [
+                {
+                    "profile": "Woman",
+                    "Pclass": 1,
+                    "Sex": "female",
+                    "Age": 28,
+                    "SibSp": 0,
+                    "Parch": 0,
+                    "Fare": 80.0,
+                    "Embarked": "C",
+                },
+                {
+                    "profile": "Man",
+                    "Pclass": 3,
+                    "Sex": "male",
+                    "Age": 24,
+                    "SibSp": 0,
+                    "Parch": 0,
+                    "Fare": 8.5,
+                    "Embarked": "S",
+                },
+            ]
+        ),
+        encoding="utf-8",
+    )
+    exit_code = cli.main(
+        ["predict", "--model", "logistic_regression", "--input", str(batch)]
+    )
+    captured = capsys.readouterr()
+    assert exit_code == 0
+    results = json.loads(captured.out)
+    assert isinstance(results, list)
+    assert len(results) == 2
+    assert [item["profile"] for item in results] == ["Woman", "Man"]
+    assert results[0]["survived"] is True
+    assert results[1]["survived"] is False
+
+
+def test_predict_single_passenger_flags(capsys):
+    exit_code = cli.main(
+        [
+            "predict",
+            "--train",
+            "--model",
+            "logistic_regression",
+            "--name",
+            "Doe, Mrs. Jane",
+            "--pclass",
+            "1",
+            "--sex",
+            "female",
+            "--age",
+            "28",
+            "--sibsp",
+            "0",
+            "--parch",
+            "0",
+            "--fare",
+            "80",
+            "--embarked",
+            "C",
+        ]
+    )
+    captured = capsys.readouterr()
+    assert exit_code == 0
+    result = json.loads(captured.out)
+    assert result["survived"] is True
+    assert 0.5 < result["probability"] <= 1.0
+
+    exit_code = cli.main(
+        ["predict", "--model", "logistic_regression", "--pclass", "3", "--sex", "male"]
+    )
+    captured = capsys.readouterr()
+    assert exit_code == 0
+    result = json.loads(captured.out)
+    assert result["survived"] is False
+    assert result["probability"] < 0.5
+
+
+def test_predict_with_saved_model_path(tmp_path, capsys):
+    model_path = tmp_path / "saved" / "model.joblib"
+    cli.main(
+        ["train", "--model", "logistic_regression", "--output", str(model_path)]
+    )
+    capsys.readouterr()
+    exit_code = cli.main(
+        [
+            "predict",
+            "--model-path",
+            str(model_path),
+            "--pclass",
+            "1",
+            "--sex",
+            "female",
+            "--age",
+            "28",
+            "--fare",
+            "80",
+            "--embarked",
+            "C",
+        ]
+    )
+    captured = capsys.readouterr()
+    assert exit_code == 0
+    result = json.loads(captured.out)
+    assert result["survived"] is True
+    assert result["probability"] is not None
