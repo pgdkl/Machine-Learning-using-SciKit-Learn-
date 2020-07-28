@@ -370,3 +370,91 @@ def test_predict_with_saved_model_path(tmp_path, capsys):
     result = json.loads(captured.out)
     assert result["survived"] is True
     assert result["probability"] is not None
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ["evaluate", "--model", "unknown_model"],
+        ["train", "--model", "unknown_model"],
+        ["predict", "--model", "unknown_model", "--examples"],
+        ["predict", "--model", "logistic_regression"],
+        ["predict", "--model", "logistic_regression", "--input", "missing_file.json"],
+        [
+            "predict",
+            "--model-path",
+            "missing_model.joblib",
+            "--pclass",
+            "1",
+            "--sex",
+            "female",
+        ],
+    ],
+)
+def test_main_returns_one_on_errors(argv, capsys):
+    assert cli.main(argv) == 1
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert captured.err.startswith("Error:")
+
+
+def test_predict_invalid_json_input_returns_one(tmp_path, capsys):
+    bad_json = tmp_path / "bad.json"
+    bad_json.write_text("{not valid json", encoding="utf-8")
+    exit_code = cli.main(
+        ["predict", "--model", "logistic_regression", "--input", str(bad_json)]
+    )
+    captured = capsys.readouterr()
+    assert exit_code == 1
+    assert captured.err.startswith("Error:")
+
+    list_json = tmp_path / "list.json"
+    list_json.write_text(json.dumps([1, 2, 3]), encoding="utf-8")
+    exit_code = cli.main(
+        ["predict", "--model", "logistic_regression", "--input", str(list_json)]
+    )
+    assert exit_code == 1
+
+    invalid_passenger = tmp_path / "invalid.json"
+    invalid_passenger.write_text(
+        json.dumps(
+            {
+                "Pclass": 9,
+                "Sex": "female",
+                "SibSp": 0,
+                "Parch": 0,
+                "Fare": 10.0,
+            }
+        ),
+        encoding="utf-8",
+    )
+    exit_code = cli.main(
+        [
+            "predict",
+            "--model",
+            "logistic_regression",
+            "--input",
+            str(invalid_passenger),
+        ]
+    )
+    captured = capsys.readouterr()
+    assert exit_code == 1
+    assert "Pclass" in captured.err
+
+
+def test_unknown_command_and_version_use_argparse(capsys):
+    with pytest.raises(SystemExit) as excinfo:
+        cli.main(["not-a-command"])
+    assert excinfo.value.code == 2
+
+    with pytest.raises(SystemExit) as version_exit:
+        cli.main(["--version"])
+    assert version_exit.value.code == 0
+    captured = capsys.readouterr()
+    assert __version__ in captured.out
+
+
+def test_missing_command_uses_argparse():
+    with pytest.raises(SystemExit) as excinfo:
+        cli.main([])
+    assert excinfo.value.code == 2
