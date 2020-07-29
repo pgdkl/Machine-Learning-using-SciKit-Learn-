@@ -80,7 +80,7 @@ def test_prepare_passenger_optional_fields():
             "Ticket": "T123",
             "Fare": 15.5,
             "Cabin": "C22",
-            "Embarked": "q",
+            "Embarked": "Q",
         }
     )
     row = frame.iloc[0]
@@ -119,7 +119,7 @@ def test_prepare_passenger_rejects_non_dict(passenger):
 
 @pytest.mark.parametrize(
     "value",
-    [0, 4, "first", 1.5, True],
+    [0, 4, "first", "1", 1.5, True],
 )
 def test_prepare_passenger_rejects_invalid_pclass(value):
     passenger = {
@@ -133,7 +133,7 @@ def test_prepare_passenger_rejects_invalid_pclass(value):
         prepare_passenger(passenger)
 
 
-@pytest.mark.parametrize("sex", ["other", "M", "", None, 1])
+@pytest.mark.parametrize("sex", ["other", "Male", "M", "", None, 1])
 def test_prepare_passenger_rejects_invalid_sex(sex):
     passenger = {"Pclass": 1, "Sex": sex, "SibSp": 0, "Parch": 0, "Fare": 10.0}
     with pytest.raises(ValueError, match="Sex"):
@@ -145,6 +145,7 @@ def test_prepare_passenger_rejects_invalid_sex(sex):
     [
         {"SibSp": -1},
         {"SibSp": 1.5},
+        {"SibSp": "1"},
         {"SibSp": "two"},
         {"Parch": -2},
         {"Parch": 0.5},
@@ -159,6 +160,7 @@ def test_prepare_passenger_rejects_invalid_sex(sex):
         {"Age": True},
         {"Embarked": "X"},
         {"Embarked": "SX"},
+        {"Embarked": "q"},
         {"Embarked": 5},
     ],
 )

@@ -1,6 +1,7 @@
 """Passenger preparation, prediction and model persistence helpers."""
 
 import math
+import numbers
 from pathlib import Path
 
 import joblib
@@ -64,32 +65,20 @@ EXAMPLE_PASSENGERS = [
 
 
 def _validate_int(value, field, minimum=None):
-    """Coerce a whole number and optionally enforce a lower bound."""
-    if isinstance(value, bool):
+    """Validate an integer value and optionally enforce a lower bound."""
+    if isinstance(value, bool) or not isinstance(value, numbers.Integral):
         raise ValueError(f"{field} must be an integer")
-    if isinstance(value, int):
-        number = value
-    elif isinstance(value, float):
-        if not value.is_integer():
-            raise ValueError(f"{field} must be an integer")
-        number = int(value)
-    elif isinstance(value, str) and value.strip().lstrip("+-").isdigit():
-        number = int(value.strip())
-    else:
-        raise ValueError(f"{field} must be an integer")
+    number = int(value)
     if minimum is not None and number < minimum:
         raise ValueError(f"{field} must be at least {minimum}")
     return number
 
 
 def _validate_number(value, field, minimum=None, maximum=None):
-    """Coerce a finite number and optionally enforce value bounds."""
-    if isinstance(value, bool):
+    """Validate a finite number and optionally enforce value bounds."""
+    if isinstance(value, bool) or not isinstance(value, numbers.Real):
         raise ValueError(f"{field} must be a number")
-    try:
-        number = float(value)
-    except (TypeError, ValueError):
-        raise ValueError(f"{field} must be a number") from None
+    number = float(value)
     if not math.isfinite(number):
         raise ValueError(f"{field} must be a finite number")
     if minimum is not None and number < minimum:
@@ -134,12 +123,9 @@ def prepare_passenger(passenger):
 
     if "Sex" not in passenger:
         raise ValueError("Missing required field: Sex")
-    sex_value = passenger["Sex"]
-    if not isinstance(sex_value, str):
-        raise ValueError("Sex must be 'male' or 'female'")
-    sex = sex_value.strip().lower()
-    if sex not in ("male", "female"):
-        raise ValueError(f"Sex must be 'male' or 'female' (got {sex_value!r})")
+    sex = passenger["Sex"]
+    if not isinstance(sex, str) or sex not in ("male", "female"):
+        raise ValueError(f"Sex must be 'male' or 'female' (got {sex!r})")
 
     if "SibSp" not in passenger:
         raise ValueError("Missing required field: SibSp")
@@ -165,13 +151,11 @@ def prepare_passenger(passenger):
     ):
         embarked = "S"
     else:
-        if not isinstance(embarked_raw, str):
-            raise ValueError("Embarked must be one of S, C, Q")
-        embarked = embarked_raw.strip().upper()
-        if embarked not in ("S", "C", "Q"):
+        if not isinstance(embarked_raw, str) or embarked_raw not in ("S", "C", "Q"):
             raise ValueError(
                 f"Embarked must be one of S, C, Q (got {embarked_raw!r})"
             )
+        embarked = embarked_raw
 
     name_raw = passenger.get("Name")
     name = "" if name_raw is None else str(name_raw)
