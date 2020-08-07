@@ -1,0 +1,136 @@
+"""Exploratory data analysis for the Titanic passenger dataset.
+
+Run from the repository root::
+
+    python analysis/eda.py
+
+The script computes summary statistics directly from ``passengerdetails.csv``
+and writes ``reports/eda_metrics.json`` plus topic reports under ``reports/``.
+All outputs are deterministic and use rounded values for stable diffs.
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+SRC = ROOT / "src"
+if str(SRC) not in sys.path:
+    sys.path.insert(0, str(SRC))
+REPORTS_DIR = ROOT / "reports"
+
+import pandas as pd
+
+from titanic import dataset_overview, load_data
+
+
+def _write_text(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+
+
+def _write_json(path: Path, payload: dict) -> None:
+    _write_text(path, json.dumps(payload, indent=2, sort_keys=True) + "\n")
+
+
+def _md_table(headers: list[str], rows: list[list[object]]) -> list[str]:
+    lines = [
+        "| " + " | ".join(headers) + " |",
+        "| " + " | ".join("---" for _ in headers) + " |",
+    ]
+    for row in rows:
+        lines.append("| " + " | ".join(str(cell) for cell in row) + " |")
+    return lines
+
+
+def _fmt_pct(rate: float) -> str:
+    return f"{rate * 100:.2f}%"
+
+
+def build_overview_metrics(df: pd.DataFrame) -> dict:
+    """Return the dataset shape, target balance and category counts."""
+    overview = dataset_overview(df)
+    return {
+        "rows": overview["rows"],
+        "columns": overview["columns"],
+        "survived": overview["survived"],
+        "died": overview["died"],
+        "survival_rate": overview["survival_rate"],
+        "class_counts": {
+            str(key): value for key, value in overview["class_counts"].items()
+        },
+        "sex_counts": overview["sex_counts"],
+        "embarked_counts": overview["embarked_counts"],
+    }
+
+
+def write_overview_report(metrics: dict) -> None:
+    """Write the dataset overview Markdown report."""
+    overview = metrics["dataset"]
+    lines = [
+        "# Dataset Overview",
+        "",
+        "Source: `passengerdetails.csv`, computed by `analysis/eda.py`.",
+        "",
+        "## Shape and target",
+        "",
+        f"- Passengers (rows): {overview['rows']}",
+        f"- Columns ({len(overview['columns'])}): "
+        + ", ".join(f"`{column}`" for column in overview["columns"]),
+        f"- Survived: {overview['survived']} ({_fmt_pct(overview['survival_rate'])})",
+        f"- Died: {overview['died']} ({_fmt_pct(overview['died'] / overview['rows'])})",
+        "",
+        "## Class, sex and embarkation counts",
+        "",
+        "### Passenger class",
+        "",
+    ]
+    lines.extend(
+        _md_table(
+            ["Pclass", "Passengers", "Share"],
+            [
+                [
+                    pclass,
+                    count,
+                    _fmt_pct(count / overview["rows"]),
+                ]
+                for pclass, count in overview["class_counts"].items()
+            ],
+        )
+    )
+    lines.extend(["", "### Sex", ""])
+    lines.extend(
+        _md_table(
+            ["Sex", "Passengers", "Share"],
+            [
+                [sex, count, _fmt_pct(count / overview["rows"])]
+                for sex, count in overview["sex_counts"].items()
+            ],
+        )
+    )
+    lines.extend(["", "### Embarkation port", ""])
+    lines.extend(
+        _md_table(
+            ["Embarked", "Passengers", "Share"],
+            [
+                [port, count, _fmt_pct(count / overview["rows"])]
+                for port, count in overview["embarked_counts"].items()
+            ],
+        )
+    )
+    lines.append("")
+    _write_text(REPORTS_DIR / "eda_overview.md", "\n".join(lines))
+
+
+def main() -> None:
+    df = load_data()
+    metrics = {"dataset": build_overview_metrics(df)}
+    write_overview_report(metrics)
+    _write_json(REPORTS_DIR / "eda_metrics.json", metrics)
+    print(f"EDA overview written for {metrics['dataset']['rows']} passengers")
+
+
+if __name__ == "__main__":
+    main()
