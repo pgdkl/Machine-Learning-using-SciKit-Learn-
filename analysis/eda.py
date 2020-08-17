@@ -66,8 +66,17 @@ def build_overview_metrics(df: pd.DataFrame) -> dict:
     }
 
 
+def build_missing_metrics(df: pd.DataFrame) -> dict:
+    """Return missing-value counts and percentages for every expected column."""
+    overview = dataset_overview(df)
+    return {
+        "counts": overview["missing_counts"],
+        "percent": overview["missing_percent"],
+    }
+
+
 def write_overview_report(metrics: dict) -> None:
-    """Write the dataset overview Markdown report."""
+    """Write the dataset overview and missing-data Markdown report."""
     overview = metrics["dataset"]
     lines = [
         "# Dataset Overview",
@@ -120,13 +129,50 @@ def write_overview_report(metrics: dict) -> None:
             ],
         )
     )
-    lines.append("")
+    missing = metrics["missing"]
+    affected = [column for column, count in missing["counts"].items() if count > 0]
+    complete = len(missing["counts"]) - len(affected)
+    lines.extend(
+        [
+            "",
+            "## Missing data",
+            "",
+            f"{len(affected)} of {len(missing['counts'])} columns contain missing "
+            f"values; the other {complete} columns are complete.",
+            "",
+        ]
+    )
+    lines.extend(
+        _md_table(
+            ["Column", "Missing", "Percent"],
+            [
+                [
+                    column,
+                    missing["counts"][column],
+                    f"{missing['percent'][column]:.2f}%",
+                ]
+                for column in affected
+            ],
+        )
+    )
+    lines.extend(
+        [
+            "",
+            "Notes: `Age` is median-imputed in the modelling pipeline, `Embarked` "
+            "is mode-imputed, and `Cabin` (dropped by the default preprocessor) "
+            "is the only column with majority missingness.",
+            "",
+        ]
+    )
     _write_text(REPORTS_DIR / "eda_overview.md", "\n".join(lines))
 
 
 def main() -> None:
     df = load_data()
-    metrics = {"dataset": build_overview_metrics(df)}
+    metrics = {
+        "dataset": build_overview_metrics(df),
+        "missing": build_missing_metrics(df),
+    }
     write_overview_report(metrics)
     _write_json(REPORTS_DIR / "eda_metrics.json", metrics)
     print(f"EDA overview written for {metrics['dataset']['rows']} passengers")
