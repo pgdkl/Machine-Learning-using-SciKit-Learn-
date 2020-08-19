@@ -33,3 +33,15 @@ Source: `passengerdetails.csv`, computed by `analysis/eda.py`.
 | S | 644 | 72.28% |
 | C | 168 | 18.86% |
 | Q | 77 | 8.64% |
+
+## Missing data
+
+3 of 12 columns contain missing values; the other 9 columns are complete.
+
+| Column | Missing | Percent |
+| --- | --- | --- |
+| Age | 177 | 19.87% |
+| Cabin | 687 | 77.10% |
+| Embarked | 2 | 0.22% |
+
+Notes: `Age` is median-imputed in the modelling pipeline, `Embarked` is mode-imputed, and `Cabin` (dropped by the default preprocessor) is the only column with majority missingness.
