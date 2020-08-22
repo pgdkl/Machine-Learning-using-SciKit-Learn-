@@ -23,7 +23,7 @@ REPORTS_DIR = ROOT / "reports"
 
 import pandas as pd
 
-from titanic import dataset_overview, load_data
+from titanic import dataset_overview, load_data, survival_by
 
 
 def _write_text(path: Path, text: str) -> None:
@@ -167,15 +167,86 @@ def write_overview_report(metrics: dict) -> None:
     _write_text(REPORTS_DIR / "eda_overview.md", "\n".join(lines))
 
 
+def _survival_rows(df: pd.DataFrame, column: str, key_name: str) -> list[dict]:
+    """Convert ``survival_by`` output to JSON-friendly records."""
+    table = survival_by(df, column)
+    rows = []
+    for _, row in table.iterrows():
+        value = row[column]
+        if pd.isna(value):
+            value = "Missing"
+        elif hasattr(value, "item"):
+            value = value.item()
+        rows.append(
+            {
+                key_name: str(value) if isinstance(value, str) else value,
+                "count": int(row["count"]),
+                "survived": int(row["survived"]),
+                "survival_rate": round(float(row["survival_rate"]), 4),
+            }
+        )
+    return rows
+
+
+def build_sex_metrics(df: pd.DataFrame) -> list[dict]:
+    """Return survival counts and rates grouped by sex."""
+    return _survival_rows(df, "Sex", "sex")
+
+
+def write_sex_report(metrics: dict) -> None:
+    """Write the survival-by-sex Markdown report."""
+    rows = metrics["survival_by_sex"]
+    by_sex = {row["sex"]: row for row in rows}
+    lines = [
+        "# Survival by Sex",
+        "",
+        "Source: `passengerdetails.csv`, computed by `analysis/eda.py`.",
+        "",
+    ]
+    lines.extend(
+        _md_table(
+            ["Sex", "Passengers", "Survived", "Survival rate"],
+            [
+                [
+                    row["sex"],
+                    row["count"],
+                    row["survived"],
+                    _fmt_pct(row["survival_rate"]),
+                ]
+                for row in rows
+            ],
+        )
+    )
+    female = by_sex.get("female")
+    male = by_sex.get("male")
+    if female and male:
+        gap = (female["survival_rate"] - male["survival_rate"]) * 100
+        lines.extend(
+            [
+                "",
+                f"Female passengers survived at {_fmt_pct(female['survival_rate'])} "
+                f"({female['survived']} of {female['count']}) compared with "
+                f"{_fmt_pct(male['survival_rate'])} ({male['survived']} of "
+                f"{male['count']}) for male passengers, a gap of {gap:.2f} "
+                "percentage points. Sex is the strongest single categorical "
+                "split in the dataset.",
+                "",
+            ]
+        )
+    _write_text(REPORTS_DIR / "eda_survival_by_sex.md", "\n".join(lines))
+
+
 def main() -> None:
     df = load_data()
     metrics = {
         "dataset": build_overview_metrics(df),
         "missing": build_missing_metrics(df),
+        "survival_by_sex": build_sex_metrics(df),
     }
     write_overview_report(metrics)
+    write_sex_report(metrics)
     _write_json(REPORTS_DIR / "eda_metrics.json", metrics)
-    print(f"EDA overview written for {metrics['dataset']['rows']} passengers")
+    print(f"EDA reports written for {metrics['dataset']['rows']} passengers")
 
 
 if __name__ == "__main__":
