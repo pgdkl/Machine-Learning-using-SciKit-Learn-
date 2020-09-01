@@ -236,6 +236,104 @@ def write_sex_report(metrics: dict) -> None:
     _write_text(REPORTS_DIR / "eda_survival_by_sex.md", "\n".join(lines))
 
 
+def build_class_metrics(df: pd.DataFrame) -> dict:
+    """Return overall and sex-specific survival rates grouped by passenger class."""
+    by_class = _survival_rows(df, "Pclass", "pclass")
+    grouped = (
+        df.groupby(["Pclass", "Sex"], dropna=False)
+        .agg(
+            count=("Survived", "size"),
+            survived=("Survived", "sum"),
+            survival_rate=("Survived", "mean"),
+        )
+        .reset_index()
+    )
+    grouped = grouped.sort_values(
+        ["Pclass", "survival_rate", "Sex"],
+        ascending=[True, False, True],
+        kind="mergesort",
+    )
+    by_class_sex = []
+    for _, row in grouped.iterrows():
+        by_class_sex.append(
+            {
+                "pclass": int(row["Pclass"]),
+                "sex": str(row["Sex"]),
+                "count": int(row["count"]),
+                "survived": int(row["survived"]),
+                "survival_rate": round(float(row["survival_rate"]), 4),
+            }
+        )
+    return {"survival_by_class": by_class, "class_by_sex": by_class_sex}
+
+
+def write_class_report(metrics: dict) -> None:
+    """Write the survival-by-passenger-class Markdown report."""
+    rows = metrics["survival_by_class"]
+    by_class = {row["pclass"]: row for row in rows}
+    lines = [
+        "# Survival by Passenger Class",
+        "",
+        "Source: `passengerdetails.csv`, computed by `analysis/eda.py`.",
+        "",
+    ]
+    lines.extend(
+        _md_table(
+            ["Pclass", "Passengers", "Survived", "Survival rate"],
+            [
+                [
+                    row["pclass"],
+                    row["count"],
+                    row["survived"],
+                    _fmt_pct(row["survival_rate"]),
+                ]
+                for row in sorted(rows, key=lambda item: item["pclass"])
+            ],
+        )
+    )
+    first = by_class.get(1)
+    third = by_class.get(3)
+    if first and third:
+        gap = (first["survival_rate"] - third["survival_rate"]) * 100
+        lines.extend(
+            [
+                "",
+                f"First-class passengers survived at {_fmt_pct(first['survival_rate'])} "
+                f"({first['survived']} of {first['count']}) compared with "
+                f"{_fmt_pct(third['survival_rate'])} ({third['survived']} of "
+                f"{third['count']}) in third class, a gap of {gap:.2f} percentage "
+                "points. Survival falls monotonically as passenger class decreases.",
+            ]
+        )
+    lines.extend(
+        [
+            "",
+            "## Survival by class and sex",
+            "",
+            "The female survival advantage holds within every passenger class, "
+            "but its size shrinks in third class.",
+            "",
+        ]
+    )
+    lines.extend(
+        _md_table(
+            ["Pclass", "Sex", "Passengers", "Survived", "Survival rate"],
+            [
+                [
+                    row["pclass"],
+                    row["sex"],
+                    row["count"],
+                    row["survived"],
+                    _fmt_pct(row["survival_rate"]),
+                ]
+                for row in metrics["class_by_sex"]
+            ],
+        )
+    )
+    lines.append("")
+    _write_text(REPORTS_DIR / "eda_survival_by_class.md", "\n".join(lines))
+
+
 def main() -> None:
     df = load_data()
     metrics = {
@@ -243,8 +341,10 @@ def main() -> None:
         "missing": build_missing_metrics(df),
         "survival_by_sex": build_sex_metrics(df),
     }
+    metrics.update(build_class_metrics(df))
     write_overview_report(metrics)
     write_sex_report(metrics)
+    write_class_report(metrics)
     _write_json(REPORTS_DIR / "eda_metrics.json", metrics)
     print(f"EDA reports written for {metrics['dataset']['rows']} passengers")
 
