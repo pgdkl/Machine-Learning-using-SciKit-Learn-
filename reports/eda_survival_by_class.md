@@ -4,9 +4,9 @@ Source: `passengerdetails.csv`, computed by `analysis/eda.py`.
 
 | Pclass | Passengers | Survived | Survival rate |
 | --- | --- | --- | --- |
-| 1.0 | 216 | 136 | 62.96% |
-| 2.0 | 184 | 87 | 47.28% |
-| 3.0 | 491 | 119 | 24.24% |
+| 1 | 216 | 136 | 62.96% |
+| 2 | 184 | 87 | 47.28% |
+| 3 | 491 | 119 | 24.24% |
 
 First-class passengers survived at 62.96% (136 of 216) compared with 24.24% (119 of 491) in third class, a gap of 38.72 percentage points. Survival falls monotonically as passenger class decreases.
 

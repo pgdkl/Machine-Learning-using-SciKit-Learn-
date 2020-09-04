@@ -167,19 +167,26 @@ def write_overview_report(metrics: dict) -> None:
     _write_text(REPORTS_DIR / "eda_overview.md", "\n".join(lines))
 
 
+def _clean_group_value(value: object) -> object:
+    """Convert pandas/numpy scalars to JSON-friendly values."""
+    if pd.isna(value):
+        return "Missing"
+    if hasattr(value, "item"):
+        value = value.item()
+    if isinstance(value, float) and value.is_integer():
+        return int(value)
+    return value
+
+
 def _survival_rows(df: pd.DataFrame, column: str, key_name: str) -> list[dict]:
     """Convert ``survival_by`` output to JSON-friendly records."""
     table = survival_by(df, column)
     rows = []
     for _, row in table.iterrows():
-        value = row[column]
-        if pd.isna(value):
-            value = "Missing"
-        elif hasattr(value, "item"):
-            value = value.item()
+        value = _clean_group_value(row[column])
         rows.append(
             {
-                key_name: str(value) if isinstance(value, str) else value,
+                key_name: value,
                 "count": int(row["count"]),
                 "survived": int(row["survived"]),
                 "survival_rate": round(float(row["survival_rate"]), 4),
