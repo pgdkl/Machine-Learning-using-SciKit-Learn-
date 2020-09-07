@@ -341,6 +341,63 @@ def write_class_report(metrics: dict) -> None:
     _write_text(REPORTS_DIR / "eda_survival_by_class.md", "\n".join(lines))
 
 
+AGE_BIN_EDGES = [0, 12, 18, 30, 40, 50, 60, 120]
+AGE_BAND_LABELS = ["0-11", "12-17", "18-29", "30-39", "40-49", "50-59", "60+"]
+
+
+def _survival_records(
+    working: pd.DataFrame, column: str, key_name: str, order: list
+) -> list[dict]:
+    """Aggregate survival by ``column`` in a caller-supplied order."""
+    grouped = (
+        working.groupby(column, dropna=False)
+        .agg(
+            count=("Survived", "size"),
+            survived=("Survived", "sum"),
+            survival_rate=("Survived", "mean"),
+        )
+        .reset_index()
+    )
+    order_index = {label: index for index, label in enumerate(order)}
+    grouped["_order"] = grouped[column].map(order_index)
+    grouped = grouped.sort_values("_order", kind="mergesort")
+    records = []
+    for _, row in grouped.iterrows():
+        records.append(
+            {
+                key_name: _clean_group_value(row[column]),
+                "count": int(row["count"]),
+                "survived": int(row["survived"]),
+                "survival_rate": round(float(row["survival_rate"]), 4),
+            }
+        )
+    return records
+
+
+def build_age_metrics(df: pd.DataFrame) -> dict:
+    """Return age summary statistics and survival rates by age band."""
+    ages = pd.to_numeric(df["Age"], errors="coerce")
+    bands = pd.cut(ages, bins=AGE_BIN_EDGES, right=False, labels=AGE_BAND_LABELS)
+    band_labels = pd.Series(
+        bands.astype(object).where(bands.notna(), "Missing"), index=df.index
+    )
+    bands_table = _survival_records(
+        df.assign(AgeBand=band_labels),
+        "AgeBand",
+        "age_band",
+        AGE_BAND_LABELS + ["Missing"],
+    )
+    summary = {
+        "known_age_passengers": int(ages.notna().sum()),
+        "missing_age_passengers": int(ages.isna().sum()),
+        "min_age": round(float(ages.min()), 2),
+        "median_age": round(float(ages.median()), 2),
+        "mean_age": round(float(ages.mean()), 2),
+        "max_age": round(float(ages.max()), 2),
+    }
+    return {"age_summary": summary, "age_bands": bands_table}
+
+
 def main() -> None:
     df = load_data()
     metrics = {
@@ -349,6 +406,7 @@ def main() -> None:
         "survival_by_sex": build_sex_metrics(df),
     }
     metrics.update(build_class_metrics(df))
+    metrics.update(build_age_metrics(df))
     write_overview_report(metrics)
     write_sex_report(metrics)
     write_class_report(metrics)
