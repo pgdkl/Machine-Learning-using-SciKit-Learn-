@@ -23,7 +23,7 @@ REPORTS_DIR = ROOT / "reports"
 
 import pandas as pd
 
-from titanic import dataset_overview, load_data, survival_by
+from titanic import add_engineered_features, dataset_overview, load_data, survival_by
 
 
 def _write_text(path: Path, text: str) -> None:
@@ -398,6 +398,133 @@ def build_age_metrics(df: pd.DataFrame) -> dict:
     return {"age_summary": summary, "age_bands": bands_table}
 
 
+def build_family_metrics(df: pd.DataFrame) -> dict:
+    """Return family-size and travelling-alone survival summaries."""
+    engineered = add_engineered_features(df)
+    family_sizes = sorted(int(value) for value in engineered["FamilySize"].unique())
+    family_rows = _survival_records(
+        engineered, "FamilySize", "family_size", family_sizes
+    )
+    alone_rows = _survival_records(engineered, "IsAlone", "is_alone", [0, 1])
+    summary = {
+        "max_family_size": int(engineered["FamilySize"].max()),
+        "solo_passengers": int((engineered["IsAlone"] == 1).sum()),
+        "passengers_family_5_plus": int((engineered["FamilySize"] >= 5).sum()),
+    }
+    return {
+        "family_summary": summary,
+        "family_size": family_rows,
+        "is_alone": alone_rows,
+    }
+
+
+def write_age_family_report(metrics: dict) -> None:
+    """Write the age-band and family-size Markdown report."""
+    age_summary = metrics["age_summary"]
+    known_bands = [row for row in metrics["age_bands"] if row["age_band"] != "Missing"]
+    top_band = max(known_bands, key=lambda row: row["survival_rate"])
+    low_band = min(known_bands, key=lambda row: row["survival_rate"])
+    lines = [
+        "# Age Bands and Family Size",
+        "",
+        "Source: `passengerdetails.csv`, computed by `analysis/eda.py` "
+        "(`FamilySize = SibSp + Parch + 1`, `IsAlone = 1` when `FamilySize == 1`).",
+        "",
+        "## Age summary",
+        "",
+        f"- Passengers with recorded age: {age_summary['known_age_passengers']}",
+        f"- Passengers with missing age: {age_summary['missing_age_passengers']}",
+        f"- Minimum age: {age_summary['min_age']}",
+        f"- Median age: {age_summary['median_age']}",
+        f"- Mean age: {age_summary['mean_age']}",
+        f"- Maximum age: {age_summary['max_age']}",
+        "",
+        "### Survival by age band",
+        "",
+    ]
+    lines.extend(
+        _md_table(
+            ["Age band", "Passengers", "Survived", "Survival rate"],
+            [
+                [
+                    row["age_band"],
+                    row["count"],
+                    row["survived"],
+                    _fmt_pct(row["survival_rate"]),
+                ]
+                for row in metrics["age_bands"]
+            ],
+        )
+    )
+    lines.extend(
+        [
+            "",
+            f"Among passengers with recorded ages, the highest survival rate is in "
+            f"the {top_band['age_band']} band ({_fmt_pct(top_band['survival_rate'])}, "
+            f"{top_band['survived']}/{top_band['count']}) and the lowest is in the "
+            f"{low_band['age_band']} band ({_fmt_pct(low_band['survival_rate'])}, "
+            f"{low_band['survived']}/{low_band['count']}). Missing ages are shown "
+            "separately and are imputed with the training-fold median in models.",
+            "",
+            "## Family size",
+            "",
+        ]
+    )
+    lines.extend(
+        _md_table(
+            ["FamilySize", "Passengers", "Survived", "Survival rate"],
+            [
+                [
+                    row["family_size"],
+                    row["count"],
+                    row["survived"],
+                    _fmt_pct(row["survival_rate"]),
+                ]
+                for row in metrics["family_size"]
+            ],
+        )
+    )
+    alone_rows = {row["is_alone"]: row for row in metrics["is_alone"]}
+    solo = alone_rows.get(1)
+    with_family = alone_rows.get(0)
+    lines.extend(
+        [
+            "",
+            "### Travelling alone",
+            "",
+        ]
+    )
+    lines.extend(
+        _md_table(
+            ["IsAlone", "Passengers", "Survived", "Survival rate"],
+            [
+                [
+                    row["is_alone"],
+                    row["count"],
+                    row["survived"],
+                    _fmt_pct(row["survival_rate"]),
+                ]
+                for row in metrics["is_alone"]
+            ],
+        )
+    )
+    if solo and with_family:
+        lines.extend(
+            [
+                "",
+                f"Solo travellers ({solo['count']} passengers) survived at "
+                f"{_fmt_pct(solo['survival_rate'])} versus "
+                f"{_fmt_pct(with_family['survival_rate'])} for passengers with at "
+                f"least one family member on board. The largest family party has "
+                f"{metrics['family_summary']['max_family_size']} members; "
+                f"{metrics['family_summary']['passengers_family_5_plus']} passengers "
+                "were in families of five or more.",
+                "",
+            ]
+        )
+    _write_text(REPORTS_DIR / "eda_age_family.md", "\n".join(lines))
+
+
 def main() -> None:
     df = load_data()
     metrics = {
@@ -407,9 +534,11 @@ def main() -> None:
     }
     metrics.update(build_class_metrics(df))
     metrics.update(build_age_metrics(df))
+    metrics.update(build_family_metrics(df))
     write_overview_report(metrics)
     write_sex_report(metrics)
     write_class_report(metrics)
+    write_age_family_report(metrics)
     _write_json(REPORTS_DIR / "eda_metrics.json", metrics)
     print(f"EDA reports written for {metrics['dataset']['rows']} passengers")
 
