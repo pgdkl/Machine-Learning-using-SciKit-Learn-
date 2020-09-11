@@ -525,6 +525,46 @@ def write_age_family_report(metrics: dict) -> None:
     _write_text(REPORTS_DIR / "eda_age_family.md", "\n".join(lines))
 
 
+def build_embarkation_metrics(df: pd.DataFrame) -> dict:
+    """Return survival summaries by embarkation port and port-by-class."""
+    by_port = _survival_rows(df, "Embarked", "embarked")
+    working = df.assign(EmbarkedLabel=df["Embarked"].fillna("Missing").astype(str))
+    grouped = (
+        working.groupby(["EmbarkedLabel", "Pclass"], dropna=False)
+        .agg(
+            count=("Survived", "size"),
+            survived=("Survived", "sum"),
+            survival_rate=("Survived", "mean"),
+        )
+        .reset_index()
+        .sort_values(["EmbarkedLabel", "Pclass"], kind="mergesort")
+    )
+    by_port_class = []
+    for _, row in grouped.iterrows():
+        by_port_class.append(
+            {
+                "embarked": str(row["EmbarkedLabel"]),
+                "pclass": int(row["Pclass"]),
+                "count": int(row["count"]),
+                "survived": int(row["survived"]),
+                "survival_rate": round(float(row["survival_rate"]), 4),
+            }
+        )
+    known = [row for row in by_port if row["embarked"] != "Missing"]
+    largest = max(known, key=lambda row: row["count"])
+    summary = {
+        "known_port_passengers": int(df["Embarked"].notna().sum()),
+        "missing_port_passengers": int(df["Embarked"].isna().sum()),
+        "largest_port": largest["embarked"],
+        "largest_port_share": round(largest["count"] / len(df), 4),
+    }
+    return {
+        "embarkation_summary": summary,
+        "embarkation_by_port": by_port,
+        "embarkation_by_port_class": by_port_class,
+    }
+
+
 def main() -> None:
     df = load_data()
     metrics = {
@@ -535,6 +575,7 @@ def main() -> None:
     metrics.update(build_class_metrics(df))
     metrics.update(build_age_metrics(df))
     metrics.update(build_family_metrics(df))
+    metrics.update(build_embarkation_metrics(df))
     write_overview_report(metrics)
     write_sex_report(metrics)
     write_class_report(metrics)
