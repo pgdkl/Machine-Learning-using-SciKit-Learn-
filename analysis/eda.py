@@ -565,6 +565,289 @@ def build_embarkation_metrics(df: pd.DataFrame) -> dict:
     }
 
 
+FARE_BIN_EDGES = [0, 10, 25, 50, 100, 1000]
+FARE_BAND_LABELS = ["0-9.99", "10-24.99", "25-49.99", "50-99.99", "100+"]
+
+
+def _round_or_none(value: float, digits: int = 4) -> float:
+    return round(float(value), digits)
+
+
+def build_fare_metrics(df: pd.DataFrame) -> dict:
+    """Return fare distributions and survival rates by fare band."""
+    fares = pd.to_numeric(df["Fare"], errors="coerce")
+    bands = pd.cut(fares, bins=FARE_BIN_EDGES, right=False, labels=FARE_BAND_LABELS)
+    band_labels = pd.Series(
+        bands.astype(object).where(bands.notna(), "Missing"), index=df.index
+    )
+    fare_bands = _survival_records(
+        df.assign(FareBand=band_labels),
+        "FareBand",
+        "fare_band",
+        FARE_BAND_LABELS + ["Missing"],
+    )
+
+    summary = {
+        "passengers": int(fares.notna().sum()),
+        "missing_fare": int(fares.isna().sum()),
+        "min": _round_or_none(fares.min()),
+        "median": _round_or_none(fares.median()),
+        "mean": _round_or_none(fares.mean()),
+        "max": _round_or_none(fares.max()),
+        "zero_fare_passengers": int((fares == 0).sum()),
+    }
+
+    class_table = (
+        df.assign(FareValue=fares)
+        .groupby("Pclass", dropna=False)
+        .agg(
+            count=("FareValue", "size"),
+            min_fare=("FareValue", "min"),
+            median_fare=("FareValue", "median"),
+            mean_fare=("FareValue", "mean"),
+            max_fare=("FareValue", "max"),
+            survival_rate=("Survived", "mean"),
+        )
+        .reset_index()
+        .sort_values("Pclass", kind="mergesort")
+    )
+    fare_by_class = [
+        {
+            "pclass": int(row["Pclass"]),
+            "count": int(row["count"]),
+            "min_fare": _round_or_none(row["min_fare"]),
+            "median_fare": _round_or_none(row["median_fare"]),
+            "mean_fare": _round_or_none(row["mean_fare"]),
+            "max_fare": _round_or_none(row["max_fare"]),
+            "survival_rate": _round_or_none(row["survival_rate"]),
+        }
+        for _, row in class_table.iterrows()
+    ]
+
+    survived_table = (
+        df.assign(FareValue=fares)
+        .groupby("Survived", dropna=False)
+        .agg(
+            count=("FareValue", "size"),
+            median_fare=("FareValue", "median"),
+            mean_fare=("FareValue", "mean"),
+            min_fare=("FareValue", "min"),
+            max_fare=("FareValue", "max"),
+        )
+        .reset_index()
+        .sort_values("Survived", kind="mergesort")
+    )
+    fare_by_survived = [
+        {
+            "survived": int(row["Survived"]),
+            "count": int(row["count"]),
+            "min_fare": _round_or_none(row["min_fare"]),
+            "median_fare": _round_or_none(row["median_fare"]),
+            "mean_fare": _round_or_none(row["mean_fare"]),
+            "max_fare": _round_or_none(row["max_fare"]),
+        }
+        for _, row in survived_table.iterrows()
+    ]
+
+    return {
+        "fare_summary": summary,
+        "fare_bands": fare_bands,
+        "fare_by_class": fare_by_class,
+        "fare_by_survived": fare_by_survived,
+    }
+
+
+def write_embarkation_fare_report(metrics: dict) -> None:
+    """Write the embarkation and fare Markdown report."""
+    summary = metrics["embarkation_summary"]
+    port_rows = metrics["embarkation_by_port"]
+    known_ports = sorted(
+        (row for row in port_rows if row["embarked"] != "Missing"),
+        key=lambda row: (-row["count"], row["embarked"]),
+    )
+    missing_ports = [row for row in port_rows if row["embarked"] == "Missing"]
+    lines = [
+        "# Embarkation and Fare",
+        "",
+        "Source: `passengerdetails.csv`, computed by `analysis/eda.py`.",
+        "",
+        "## Embarkation port",
+        "",
+        f"- Passengers with a recorded port: {summary['known_port_passengers']}",
+        f"- Passengers with a missing port: {summary['missing_port_passengers']}",
+        f"- Largest port: {summary['largest_port']} "
+        f"({_fmt_pct(summary['largest_port_share'])} of all passengers)",
+        "",
+    ]
+    lines.extend(
+        _md_table(
+            ["Embarked", "Passengers", "Survived", "Survival rate"],
+            [
+                [
+                    row["embarked"],
+                    row["count"],
+                    row["survived"],
+                    _fmt_pct(row["survival_rate"]),
+                ]
+                for row in known_ports + missing_ports
+            ],
+        )
+    )
+    if len(known_ports) >= 2:
+        top = max(known_ports, key=lambda row: row["survival_rate"])
+        low = min(known_ports, key=lambda row: row["survival_rate"])
+        lines.extend(
+            [
+                "",
+                f"Among recorded ports, {top['embarked']} has the highest survival "
+                f"rate ({_fmt_pct(top['survival_rate'])}) and {low['embarked']} the "
+                f"lowest ({_fmt_pct(low['survival_rate'])}). Port differences partly "
+                "reflect passenger class: the class-by-port breakdown below shows "
+                "first-class passengers dominate the Cherbourg group.",
+            ]
+        )
+    if missing_ports:
+        missing = missing_ports[0]
+        lines.extend(
+            [
+                "",
+                f"The {missing['count']} passengers with a missing port both "
+                f"survived ({missing['survived']}/{missing['count']}, "
+                f"{_fmt_pct(missing['survival_rate'])}).",
+            ]
+        )
+    port_order = {
+        row["embarked"]: index for index, row in enumerate(known_ports + missing_ports)
+    }
+    class_rows = sorted(
+        metrics["embarkation_by_port_class"],
+        key=lambda row: (
+            port_order.get(row["embarked"], len(port_order)),
+            row["pclass"],
+        ),
+    )
+    lines.extend(
+        [
+            "",
+            "### Survival by port and passenger class",
+            "",
+        ]
+    )
+    lines.extend(
+        _md_table(
+            ["Embarked", "Pclass", "Passengers", "Survived", "Survival rate"],
+            [
+                [
+                    row["embarked"],
+                    row["pclass"],
+                    row["count"],
+                    row["survived"],
+                    _fmt_pct(row["survival_rate"]),
+                ]
+                for row in class_rows
+            ],
+        )
+    )
+
+    fare_summary = metrics["fare_summary"]
+    lines.extend(
+        [
+            "",
+            "## Fare",
+            "",
+            f"- Passengers with a recorded fare: {fare_summary['passengers']} "
+            f"(missing: {fare_summary['missing_fare']})",
+            f"- Minimum fare: £{fare_summary['min']:.2f}",
+            f"- Median fare: £{fare_summary['median']:.2f}",
+            f"- Mean fare: £{fare_summary['mean']:.2f}",
+            f"- Maximum fare: £{fare_summary['max']:.2f}",
+            f"- Passengers with a zero fare: {fare_summary['zero_fare_passengers']}",
+            "",
+            "### Fare by passenger class",
+            "",
+        ]
+    )
+    lines.extend(
+        _md_table(
+            [
+                "Pclass",
+                "Passengers",
+                "Min fare",
+                "Median fare",
+                "Mean fare",
+                "Max fare",
+                "Survival rate",
+            ],
+            [
+                [
+                    row["pclass"],
+                    row["count"],
+                    f"£{row['min_fare']:.2f}",
+                    f"£{row['median_fare']:.2f}",
+                    f"£{row['mean_fare']:.2f}",
+                    f"£{row['max_fare']:.2f}",
+                    _fmt_pct(row["survival_rate"]),
+                ]
+                for row in metrics["fare_by_class"]
+            ],
+        )
+    )
+    survived_rows = {row["survived"]: row for row in metrics["fare_by_survived"]}
+    if 0 in survived_rows and 1 in survived_rows:
+        died_row = survived_rows[0]
+        lived_row = survived_rows[1]
+        lines.extend(
+            [
+                "",
+                f"Passengers who survived paid a median fare of "
+                f"£{lived_row['median_fare']:.2f} (mean £{lived_row['mean_fare']:.2f}) "
+                f"compared with £{died_row['median_fare']:.2f} "
+                f"(mean £{died_row['mean_fare']:.2f}) for passengers who died.",
+            ]
+        )
+    lines.extend(["", "### Fare by outcome", ""])
+    lines.extend(
+        _md_table(
+            [
+                "Survived",
+                "Passengers",
+                "Min fare",
+                "Median fare",
+                "Mean fare",
+                "Max fare",
+            ],
+            [
+                [
+                    "Survived" if row["survived"] == 1 else "Died",
+                    row["count"],
+                    f"£{row['min_fare']:.2f}",
+                    f"£{row['median_fare']:.2f}",
+                    f"£{row['mean_fare']:.2f}",
+                    f"£{row['max_fare']:.2f}",
+                ]
+                for row in metrics["fare_by_survived"]
+            ],
+        )
+    )
+    lines.extend(["", "### Survival by fare band", ""])
+    lines.extend(
+        _md_table(
+            ["Fare band (£)", "Passengers", "Survived", "Survival rate"],
+            [
+                [
+                    row["fare_band"],
+                    row["count"],
+                    row["survived"],
+                    _fmt_pct(row["survival_rate"]),
+                ]
+                for row in metrics["fare_bands"]
+            ],
+        )
+    )
+    lines.append("")
+    _write_text(REPORTS_DIR / "eda_embarkation_fare.md", "\n".join(lines))
+
+
 def main() -> None:
     df = load_data()
     metrics = {
@@ -576,10 +859,12 @@ def main() -> None:
     metrics.update(build_age_metrics(df))
     metrics.update(build_family_metrics(df))
     metrics.update(build_embarkation_metrics(df))
+    metrics.update(build_fare_metrics(df))
     write_overview_report(metrics)
     write_sex_report(metrics)
     write_class_report(metrics)
     write_age_family_report(metrics)
+    write_embarkation_fare_report(metrics)
     _write_json(REPORTS_DIR / "eda_metrics.json", metrics)
     print(f"EDA reports written for {metrics['dataset']['rows']} passengers")
 
