@@ -848,6 +848,31 @@ def write_embarkation_fare_report(metrics: dict) -> None:
     _write_text(REPORTS_DIR / "eda_embarkation_fare.md", "\n".join(lines))
 
 
+def build_title_metrics(df: pd.DataFrame) -> dict:
+    """Return counts and survival rates for normalised passenger titles."""
+    engineered = add_engineered_features(df)
+    grouped = (
+        engineered.groupby("Title", dropna=False)
+        .agg(
+            count=("Survived", "size"),
+            survived=("Survived", "sum"),
+            survival_rate=("Survived", "mean"),
+        )
+        .reset_index()
+        .sort_values(["count", "Title"], ascending=[False, True], kind="mergesort")
+    )
+    titles = [
+        {
+            "title": str(row["Title"]),
+            "count": int(row["count"]),
+            "survived": int(row["survived"]),
+            "survival_rate": _round_or_none(row["survival_rate"]),
+        }
+        for _, row in grouped.iterrows()
+    ]
+    return {"titles": titles}
+
+
 def main() -> None:
     df = load_data()
     metrics = {
@@ -860,6 +885,7 @@ def main() -> None:
     metrics.update(build_family_metrics(df))
     metrics.update(build_embarkation_metrics(df))
     metrics.update(build_fare_metrics(df))
+    metrics.update(build_title_metrics(df))
     write_overview_report(metrics)
     write_sex_report(metrics)
     write_class_report(metrics)
