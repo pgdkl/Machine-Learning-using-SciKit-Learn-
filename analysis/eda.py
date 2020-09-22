@@ -873,6 +873,126 @@ def build_title_metrics(df: pd.DataFrame) -> dict:
     return {"titles": titles}
 
 
+CORRELATION_FEATURES = [
+    "Pclass",
+    "Age",
+    "SibSp",
+    "Parch",
+    "Fare",
+    "FamilySize",
+    "FarePerPerson",
+    "IsAlone",
+]
+
+
+def build_correlation_metrics(df: pd.DataFrame) -> dict:
+    """Return Pearson and Spearman correlations of numeric features with survival."""
+    engineered = add_engineered_features(df)
+    working = pd.DataFrame(
+        {
+            feature: pd.to_numeric(engineered[feature], errors="coerce")
+            for feature in CORRELATION_FEATURES
+        }
+    )
+    working["Survived"] = engineered["Survived"].astype(float)
+    pearson = working[CORRELATION_FEATURES + ["Survived"]].corr(method="pearson")[
+        "Survived"
+    ]
+    spearman = working[CORRELATION_FEATURES + ["Survived"]].corr(method="spearman")[
+        "Survived"
+    ]
+    return {
+        "correlations": {
+            "pearson": {
+                feature: _round_or_none(pearson[feature])
+                for feature in CORRELATION_FEATURES
+            },
+            "spearman": {
+                feature: _round_or_none(spearman[feature])
+                for feature in CORRELATION_FEATURES
+            },
+        }
+    }
+
+
+def write_titles_correlations_report(metrics: dict) -> None:
+    """Write the titles and correlations Markdown report."""
+    titles = metrics["titles"]
+    lines = [
+        "# Titles and Correlations",
+        "",
+        "Source: `passengerdetails.csv`, computed by `analysis/eda.py`.",
+        "",
+        "## Normalised titles",
+        "",
+        "Titles are parsed from `Name`; `Mlle`/`Ms` map to `Miss`, `Mme` maps to "
+        "`Mrs`, and all other uncommon or unparsable titles map to `Rare`.",
+        "",
+    ]
+    lines.extend(
+        _md_table(
+            ["Title", "Passengers", "Survived", "Survival rate"],
+            [
+                [
+                    row["title"],
+                    row["count"],
+                    row["survived"],
+                    _fmt_pct(row["survival_rate"]),
+                ]
+                for row in titles
+            ],
+        )
+    )
+    top_title = max(titles, key=lambda row: row["survival_rate"])
+    low_title = min(titles, key=lambda row: row["survival_rate"])
+    lines.extend(
+        [
+            "",
+            f"The highest title survival rate is {top_title['title']} "
+            f"({_fmt_pct(top_title['survival_rate'])}, "
+            f"{top_title['survived']}/{top_title['count']}) and the lowest is "
+            f"{low_title['title']} ({_fmt_pct(low_title['survival_rate'])}, "
+            f"{low_title['survived']}/{low_title['count']}). Title is largely a "
+            "refinement of sex and age (for example `Master` identifies boys).",
+            "",
+            "## Correlations with survival",
+            "",
+            "Pearson and Spearman correlations of numeric and engineered features "
+            "with the binary `Survived` target. `Pclass` is treated as an ordinal "
+            "number (1, 2, 3), so a negative correlation means lower-numbered "
+            "(higher) classes are associated with survival.",
+            "",
+        ]
+    )
+    pearson = metrics["correlations"]["pearson"]
+    spearman = metrics["correlations"]["spearman"]
+    lines.extend(
+        _md_table(
+            ["Feature", "Pearson r", "Spearman rho"],
+            [
+                [feature, f"{pearson[feature]:.4f}", f"{spearman[feature]:.4f}"]
+                for feature in CORRELATION_FEATURES
+            ],
+        )
+    )
+    strongest_pos = max(CORRELATION_FEATURES, key=lambda feature: pearson[feature])
+    strongest_neg = min(CORRELATION_FEATURES, key=lambda feature: pearson[feature])
+    lines.extend(
+        [
+            "",
+            f"The strongest positive Pearson correlation is with "
+            f"`{strongest_pos}` (r = {pearson[strongest_pos]:.4f}); the strongest "
+            f"negative correlation is with `{strongest_neg}` "
+            f"(r = {pearson[strongest_neg]:.4f}). Age correlations use the "
+            f"{metrics['age_summary']['known_age_passengers']} passengers with a "
+            f"recorded age (pairwise complete); the other correlations use all "
+            f"{metrics['dataset']['rows']} rows.",
+            "",
+        ]
+    )
+    _write_text(REPORTS_DIR / "eda_titles_correlations.md", "\n".join(lines))
+
+
 def main() -> None:
     df = load_data()
     metrics = {
@@ -886,11 +1006,13 @@ def main() -> None:
     metrics.update(build_embarkation_metrics(df))
     metrics.update(build_fare_metrics(df))
     metrics.update(build_title_metrics(df))
+    metrics.update(build_correlation_metrics(df))
     write_overview_report(metrics)
     write_sex_report(metrics)
     write_class_report(metrics)
     write_age_family_report(metrics)
     write_embarkation_fare_report(metrics)
+    write_titles_correlations_report(metrics)
     _write_json(REPORTS_DIR / "eda_metrics.json", metrics)
     print(f"EDA reports written for {metrics['dataset']['rows']} passengers")
 
