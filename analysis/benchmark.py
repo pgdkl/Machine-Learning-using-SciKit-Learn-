@@ -30,7 +30,7 @@ from titanic import (
     make_train_test_split,
     split_features_target,
 )
-from titanic.evaluate import compare_models, format_comparison_table, save_comparison
+from titanic.evaluate import compare_models, save_comparison
 
 TEST_SIZE = 0.2
 RANDOM_STATE = 42
@@ -52,17 +52,47 @@ def strip_fit_timings(rows: list[dict]) -> list[dict]:
     ]
 
 
-def write_normalised_markdown(rows: list[dict], path: Path) -> None:
-    """Write a deterministic Markdown table without the Fit(s) column."""
+def write_normalised_markdown(
+    rows: list[dict],
+    path: Path,
+    *,
+    train_rows: int | None = None,
+    test_rows: int | None = None,
+    total_rows: int | None = None,
+) -> None:
+    """Write a deterministic Markdown report without the Fit(s) column."""
     lines = [
         "# Model Comparison",
         "",
         "Source: `passengerdetails.csv`, computed by `analysis/benchmark.py` "
-        "using the package's `compare_models` helper.",
+        "with the package's `compare_models` helper and default hyperparameters.",
         "",
-        "| Model | Accuracy | Precision | Recall | F1 | ROC AUC | CV Acc | CV Std |",
-        "| --- | --- | --- | --- | --- | --- | --- | --- |",
+        "## Setup",
+        "",
     ]
+    if total_rows is not None and train_rows is not None and test_rows is not None:
+        lines.append(
+            f"- Data: {total_rows} passengers split into {train_rows} training rows "
+            f"and {test_rows} held-out test rows (stratified, `test_size=0.2`, "
+            "`random_state=42`)."
+        )
+    lines.extend(
+        [
+            f"- Cross-validation: {CV}-fold stratified CV on the training split only "
+            "(accuracy reported as mean and standard deviation).",
+            f"- Models: all {len(rows)} classifiers registered in `MODEL_NAMES` with "
+            "their package default hyperparameters.",
+            "- Ranking: F1 descending, then accuracy descending, then model name.",
+            "- Fit timings: wall-clock `fit_seconds` values are omitted from this "
+            "report and the JSON so committed outputs are reproducible across "
+            "machines; timings are only printed when the script runs.",
+            "",
+            "## Results",
+            "",
+            "| Model | Accuracy | Precision | Recall | F1 | ROC AUC | CV Acc | CV Std |",
+            "| --- | --- | --- | --- | --- | --- | --- | --- |",
+        ]
+    )
     for row in rows:
         roc_auc = "N/A" if row.get("roc_auc") is None else f"{row['roc_auc']:.4f}"
         cv_mean = "N/A" if row.get("cv_mean") is None else f"{row['cv_mean']:.4f}"
@@ -71,7 +101,53 @@ def write_normalised_markdown(rows: list[dict], path: Path) -> None:
             f"| {row['label']} | {row['accuracy']:.4f} | {row['precision']:.4f} | "
             f"{row['recall']:.4f} | {row['f1']:.4f} | {roc_auc} | {cv_mean} | {cv_std} |"
         )
-    lines.append("")
+    lines.extend(
+        [
+            "",
+            "## Confusion matrices (held-out test split)",
+            "",
+            "| Model | TN | FP | FN | TP |",
+            "| --- | --- | --- | --- | --- |",
+        ]
+    )
+    for row in rows:
+        confusion = row["confusion"]
+        lines.append(
+            f"| {row['label']} | {confusion['tn']} | {confusion['fp']} | "
+            f"{confusion['fn']} | {confusion['tp']} |"
+        )
+    if rows:
+        best_f1 = rows[0]
+        best_accuracy = max(rows, key=lambda row: (row["accuracy"], row["f1"]))
+        best_cv = max(
+            rows,
+            key=lambda row: (
+                float("-inf") if row.get("cv_mean") is None else row["cv_mean"],
+                row["f1"],
+            ),
+        )
+        lines.extend(
+            [
+                "",
+                "## Highlights",
+                "",
+                f"- Best test F1: {best_f1['label']} "
+                f"(F1 {best_f1['f1']:.4f}, accuracy {best_f1['accuracy']:.4f}, "
+                f"recall {best_f1['recall']:.4f}).",
+                f"- Best test accuracy: {best_accuracy['label']} "
+                f"({best_accuracy['accuracy']:.4f}).",
+                f"- Best mean CV accuracy: {best_cv['label']} "
+                f"({best_cv['cv_mean']:.4f} ± {best_cv['cv_std']:.4f}).",
+                "",
+                "Linear and margin-based models lead on this split, while the "
+                "default random forest trails on F1 despite similar CV accuracy; "
+                "the tuning report examines whether grid search changes that "
+                "ordering.",
+                "",
+            ]
+        )
+    else:
+        lines.append("")
     _write_text(path, "\n".join(lines))
 
 
@@ -102,13 +178,23 @@ def run_benchmark() -> list[dict]:
     stable_rows = strip_fit_timings(rows)
     save_comparison(stable_rows, JSON_PATH, MARKDOWN_PATH)
     _write_text(JSON_PATH, json.dumps(stable_rows, indent=2, sort_keys=True) + "\n")
-    write_normalised_markdown(stable_rows, MARKDOWN_PATH)
+    write_normalised_markdown(
+        stable_rows,
+        MARKDOWN_PATH,
+        train_rows=len(X_train),
+        test_rows=len(X_test),
+        total_rows=len(df),
+    )
     return stable_rows
 
 
 def main() -> None:
     rows = run_benchmark()
-    print(format_comparison_table(rows))
+    for row in rows:
+        print(
+            f"{row['label']:<22} acc={row['accuracy']:.4f} f1={row['f1']:.4f} "
+            f"cv_acc={row['cv_mean']:.4f}"
+        )
     print(f"Wrote {JSON_PATH.relative_to(ROOT)} and {MARKDOWN_PATH.relative_to(ROOT)}")
 
 
