@@ -1,0 +1,138 @@
+[
+  {
+    "accuracy": 0.8436,
+    "confusion": {
+      "fn": 17,
+      "fp": 11,
+      "tn": 99,
+      "tp": 52
+    },
+    "cv_mean": 0.823,
+    "cv_std": 0.0244,
+    "f1": 0.7879,
+    "label": "Linear SVM",
+    "model": "linear_svc",
+    "precision": 0.8254,
+    "recall": 0.7536,
+    "roc_auc": 0.8788
+  },
+  {
+    "accuracy": 0.838,
+    "confusion": {
+      "fn": 17,
+      "fp": 12,
+      "tn": 98,
+      "tp": 52
+    },
+    "cv_mean": 0.8231,
+    "cv_std": 0.0204,
+    "f1": 0.782,
+    "label": "Logistic Regression",
+    "model": "logistic_regression",
+    "precision": 0.8125,
+    "recall": 0.7536,
+    "roc_auc": 0.8777
+  },
+  {
+    "accuracy": 0.8212,
+    "confusion": {
+      "fn": 14,
+      "fp": 18,
+      "tn": 92,
+      "tp": 55
+    },
+    "cv_mean": 0.8189,
+    "cv_std": 0.0252,
+    "f1": 0.7746,
+    "label": "Decision Tree",
+    "model": "decision_tree",
+    "precision": 0.7534,
+    "recall": 0.7971,
+    "roc_auc": 0.8509
+  },
+  {
+    "accuracy": 0.8324,
+    "confusion": {
+      "fn": 19,
+      "fp": 11,
+      "tn": 99,
+      "tp": 50
+    },
+    "cv_mean": 0.8231,
+    "cv_std": 0.0251,
+    "f1": 0.7692,
+    "label": "Gradient Boosting",
+    "model": "gradient_boosting",
+    "precision": 0.8197,
+    "recall": 0.7246,
+    "roc_auc": 0.8453
+  },
+  {
+    "accuracy": 0.8268,
+    "confusion": {
+      "fn": 21,
+      "fp": 10,
+      "tn": 100,
+      "tp": 48
+    },
+    "cv_mean": 0.8216,
+    "cv_std": 0.0216,
+    "f1": 0.7559,
+    "label": "RBF SVM",
+    "model": "svc_rbf",
+    "precision": 0.8276,
+    "recall": 0.6957,
+    "roc_auc": 0.846
+  },
+  {
+    "accuracy": 0.8045,
+    "confusion": {
+      "fn": 15,
+      "fp": 20,
+      "tn": 90,
+      "tp": 54
+    },
+    "cv_mean": 0.7978,
+    "cv_std": 0.0282,
+    "f1": 0.7552,
+    "label": "Gaussian Naive Bayes",
+    "model": "gaussian_nb",
+    "precision": 0.7297,
+    "recall": 0.7826,
+    "roc_auc": 0.8455
+  },
+  {
+    "accuracy": 0.8045,
+    "confusion": {
+      "fn": 21,
+      "fp": 14,
+      "tn": 96,
+      "tp": 48
+    },
+    "cv_mean": 0.8203,
+    "cv_std": 0.0312,
+    "f1": 0.7328,
+    "label": "Random Forest",
+    "model": "random_forest",
+    "precision": 0.7742,
+    "recall": 0.6957,
+    "roc_auc": 0.8489
+  },
+  {
+    "accuracy": 0.7765,
+    "confusion": {
+      "fn": 25,
+      "fp": 15,
+      "tn": 95,
+      "tp": 44
+    },
+    "cv_mean": 0.8048,
+    "cv_std": 0.0241,
+    "f1": 0.6875,
+    "label": "K-Nearest Neighbours",
+    "model": "knn",
+    "precision": 0.7458,
+    "recall": 0.6377,
+    "roc_auc": 0.8618
+  }
+]
