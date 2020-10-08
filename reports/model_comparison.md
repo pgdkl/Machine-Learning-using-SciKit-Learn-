@@ -8,7 +8,7 @@ Source: `passengerdetails.csv`, computed by `analysis/benchmark.py` with the pac
 - Cross-validation: 5-fold stratified CV on the training split only (accuracy reported as mean and standard deviation).
 - Models: all 8 classifiers registered in `MODEL_NAMES` with their package default hyperparameters.
 - Ranking: F1 descending, then accuracy descending, then model name.
-- Fit timings: wall-clock `fit_seconds` values are omitted from this report and the JSON so committed outputs are reproducible across machines; timings are only printed when the script runs.
+- Fit timings: wall-clock `fit_seconds` values are omitted from this report and the JSON so committed outputs are reproducible across machines.
 
 ## Results
 

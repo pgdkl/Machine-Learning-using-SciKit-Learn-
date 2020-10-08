@@ -85,7 +85,7 @@ def write_normalised_markdown(
             "- Ranking: F1 descending, then accuracy descending, then model name.",
             "- Fit timings: wall-clock `fit_seconds` values are omitted from this "
             "report and the JSON so committed outputs are reproducible across "
-            "machines; timings are only printed when the script runs.",
+            "machines.",
             "",
             "## Results",
             "",
