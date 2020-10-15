@@ -29,6 +29,7 @@ from sklearn.inspection import permutation_importance
 from titanic import (
     add_engineered_features,
     build_model,
+    build_pipeline,
     build_preprocessor,
     load_data,
     make_train_test_split,
@@ -93,6 +94,44 @@ def compute_transformed_importance() -> dict:
     }
 
 
+def compute_raw_column_importance() -> dict:
+    """Fit the full pipeline and permute raw input columns on the test split."""
+    df = load_data()
+    X, y = split_features_target(df)
+    X_train, X_test, y_train, y_test = make_train_test_split(
+        X,
+        y,
+        test_size=TEST_SIZE,
+        random_state=RANDOM_STATE,
+    )
+    pipeline = build_pipeline(build_model(MODEL_NAME, random_state=RANDOM_STATE))
+    pipeline.fit(X_train, y_train)
+    accuracy = float(pipeline.score(X_test, y_test))
+    importance = permutation_importance(
+        pipeline,
+        X_test,
+        y_test,
+        scoring=SCORING,
+        n_repeats=N_REPEATS,
+        random_state=RANDOM_STATE,
+        n_jobs=1,
+    )
+    records = [
+        {
+            "raw_column": str(column),
+            "importance_mean": _round_value(importance.importances_mean[index]),
+            "importance_std": _round_value(importance.importances_std[index]),
+        }
+        for index, column in enumerate(X_test.columns)
+    ]
+    records.sort(key=lambda row: (-row["importance_mean"], row["raw_column"]))
+    return {
+        "model": MODEL_NAME,
+        "holdout_accuracy": _round_value(accuracy),
+        "raw_columns": records,
+    }
+
+
 def main() -> None:
     warnings.filterwarnings(
         "ignore",
@@ -107,6 +146,16 @@ def main() -> None:
     for row in transformed["transformed_features"]:
         print(
             f"{row['feature']:<20} {row['importance_mean']:+.4f} "
+            f"± {row['importance_std']:.4f}"
+        )
+    raw = compute_raw_column_importance()
+    print(
+        f"Raw-column permutation check (accuracy drop, {N_REPEATS} repeats, "
+        f"holdout accuracy {raw['holdout_accuracy']:.4f})"
+    )
+    for row in raw["raw_columns"]:
+        print(
+            f"{row['raw_column']:<10} {row['importance_mean']:+.4f} "
             f"± {row['importance_std']:.4f}"
         )
 
