@@ -1,0 +1,163 @@
+{
+  "config": {
+    "holdout_accuracy": 0.8045,
+    "label": "Random Forest",
+    "model": "random_forest",
+    "n_repeats": 10,
+    "random_state": 42,
+    "scoring": "accuracy",
+    "test_rows": 179,
+    "test_size": 0.2,
+    "total_rows": 891,
+    "train_rows": 712
+  },
+  "raw_columns": [
+    {
+      "importance_mean": 0.105,
+      "importance_std": 0.0323,
+      "raw_column": "Sex"
+    },
+    {
+      "importance_mean": 0.0458,
+      "importance_std": 0.0163,
+      "raw_column": "Name"
+    },
+    {
+      "importance_mean": 0.0196,
+      "importance_std": 0.0076,
+      "raw_column": "Age"
+    },
+    {
+      "importance_mean": 0.0173,
+      "importance_std": 0.0131,
+      "raw_column": "Pclass"
+    },
+    {
+      "importance_mean": 0.0145,
+      "importance_std": 0.014,
+      "raw_column": "SibSp"
+    },
+    {
+      "importance_mean": 0.0112,
+      "importance_std": 0.016,
+      "raw_column": "Fare"
+    },
+    {
+      "importance_mean": 0.0,
+      "importance_std": 0.0,
+      "raw_column": "Cabin"
+    },
+    {
+      "importance_mean": 0.0,
+      "importance_std": 0.0,
+      "raw_column": "Ticket"
+    },
+    {
+      "importance_mean": -0.005,
+      "importance_std": 0.0101,
+      "raw_column": "Embarked"
+    },
+    {
+      "importance_mean": -0.0089,
+      "importance_std": 0.0072,
+      "raw_column": "Parch"
+    }
+  ],
+  "transformed_features": [
+    {
+      "feature": "Title_Master",
+      "importance_mean": 0.0268,
+      "importance_std": 0.0022
+    },
+    {
+      "feature": "Title_Mr",
+      "importance_mean": 0.0257,
+      "importance_std": 0.0168
+    },
+    {
+      "feature": "Age",
+      "importance_mean": 0.0196,
+      "importance_std": 0.0076
+    },
+    {
+      "feature": "FamilySize",
+      "importance_mean": 0.0134,
+      "importance_std": 0.0087
+    },
+    {
+      "feature": "Sex_male",
+      "importance_mean": 0.0084,
+      "importance_std": 0.011
+    },
+    {
+      "feature": "Sex_female",
+      "importance_mean": 0.0078,
+      "importance_std": 0.0109
+    },
+    {
+      "feature": "Title_Rare",
+      "importance_mean": 0.0056,
+      "importance_std": 0.0
+    },
+    {
+      "feature": "Title_Mrs",
+      "importance_mean": 0.0006,
+      "importance_std": 0.0017
+    },
+    {
+      "feature": "Embarked_Q",
+      "importance_mean": -0.0006,
+      "importance_std": 0.0039
+    },
+    {
+      "feature": "Title_Miss",
+      "importance_mean": -0.0006,
+      "importance_std": 0.0039
+    },
+    {
+      "feature": "IsAlone_0",
+      "importance_mean": -0.0017,
+      "importance_std": 0.0036
+    },
+    {
+      "feature": "Embarked_S",
+      "importance_mean": -0.0067,
+      "importance_std": 0.0082
+    },
+    {
+      "feature": "Fare",
+      "importance_mean": -0.0095,
+      "importance_std": 0.0071
+    },
+    {
+      "feature": "Pclass_3",
+      "importance_mean": -0.0128,
+      "importance_std": 0.0075
+    },
+    {
+      "feature": "IsAlone_1",
+      "importance_mean": -0.0151,
+      "importance_std": 0.005
+    },
+    {
+      "feature": "Pclass_2",
+      "importance_mean": -0.0151,
+      "importance_std": 0.0056
+    },
+    {
+      "feature": "Pclass_1",
+      "importance_mean": -0.0162,
+      "importance_std": 0.0081
+    },
+    {
+      "feature": "Embarked_C",
+      "importance_mean": -0.0207,
+      "importance_std": 0.005
+    },
+    {
+      "feature": "FarePerPerson",
+      "importance_mean": -0.024,
+      "importance_std": 0.0117
+    }
+  ]
+}
