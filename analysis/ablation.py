@@ -71,6 +71,27 @@ FEATURE_SETS = [
         "numeric": FULL_NUMERIC,
         "categorical": FULL_CATEGORICAL,
     },
+    {
+        "name": "drop_title",
+        "label": "Drop Title",
+        "engineered": True,
+        "numeric": FULL_NUMERIC,
+        "categorical": ["Pclass", "Sex", "Embarked", "IsAlone"],
+    },
+    {
+        "name": "drop_family_size_is_alone",
+        "label": "Drop FamilySize + IsAlone",
+        "engineered": True,
+        "numeric": ["Age", "Fare", "FarePerPerson"],
+        "categorical": ["Pclass", "Sex", "Embarked", "Title"],
+    },
+    {
+        "name": "drop_fare_per_person",
+        "label": "Drop FarePerPerson",
+        "engineered": True,
+        "numeric": ["Age", "Fare", "FamilySize"],
+        "categorical": FULL_CATEGORICAL,
+    },
 ]
 
 MODEL_SPECS = [
