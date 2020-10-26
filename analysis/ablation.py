@@ -14,6 +14,7 @@ forest. Results are written to ``reports/feature_ablation.json`` and
 
 from __future__ import annotations
 
+import json
 import sys
 import warnings
 from pathlib import Path
@@ -215,7 +216,184 @@ def evaluate_feature_set(
     }
 
 
-def main() -> None:
+def _write_text(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+
+
+def _signed(value: float) -> str:
+    return f"{value:+.4f}"
+
+
+def _delta_row(row: dict, reference: dict) -> dict:
+    return {
+        "cv_accuracy": _round_value(
+            row["cv_accuracy_mean"] - reference["cv_accuracy_mean"]
+        ),
+        "cv_f1": _round_value(row["cv_f1_mean"] - reference["cv_f1_mean"]),
+        "holdout_accuracy": _round_value(
+            row["holdout"]["accuracy"] - reference["holdout"]["accuracy"]
+        ),
+        "holdout_f1": _round_value(row["holdout"]["f1"] - reference["holdout"]["f1"]),
+        "holdout_roc_auc": _round_value(
+            row["holdout"]["roc_auc"] - reference["holdout"]["roc_auc"]
+        ),
+    }
+
+
+def write_ablation_report(payload: dict, path: Path) -> None:
+    """Write the deterministic feature-ablation Markdown report."""
+    config = payload["config"]
+    rows = payload["results"]
+    lines = [
+        "# Feature-Set Ablation",
+        "",
+        "Source: `passengerdetails.csv`, computed by `analysis/ablation.py`. "
+        "Pipelines are constructed directly with scikit-learn components and "
+        "estimators, while data loading and splitting use the `titanic` package.",
+        "",
+        "## Setup",
+        "",
+        f"- Data: {config['total_rows']} passengers split into "
+        f"{config['train_rows']} training rows and {config['test_rows']} held-out "
+        f"test rows (stratified, `test_size={config['test_size']}`, "
+        f"`random_state={config['random_state']}`).",
+        "- Models: Logistic Regression (`max_iter=1000`, `random_state=42`) and "
+        "Random Forest (`n_estimators=200`, `max_depth=8`, `min_samples_leaf=3`, "
+        "`random_state=42`), matching the package defaults.",
+        f"- Evaluation: {config['cv']}-fold stratified cross-validation on the "
+        "training split (accuracy and F1) plus accuracy, precision, recall, F1 "
+        "and ROC AUC on the held-out test split.",
+        "",
+        "### Feature sets",
+        "",
+    ]
+    for feature_set in config["feature_sets"]:
+        numeric = ", ".join(feature_set["numeric"])
+        categorical = ", ".join(feature_set["categorical"])
+        prefix = (
+            "Engineered features (`Title`, `FamilySize`, `IsAlone`, "
+            "`FarePerPerson`) are derived from raw columns before preprocessing; "
+            if feature_set["engineered"]
+            else "Raw columns only; "
+        )
+        lines.append(
+            f"- **{feature_set['label']}** (`{feature_set['name']}`): {prefix}"
+            f"numeric = {numeric}; categorical = {categorical}."
+        )
+    lines.extend(
+        [
+            "",
+            "Numeric features are median-imputed and standardised; categorical "
+            "features are mode-imputed and one-hot encoded with unknown categories "
+            "ignored.",
+            "",
+            "## Cross-validation results",
+            "",
+            "| Model | Feature set | CV Acc mean | CV Acc std | CV F1 mean | CV F1 std |",
+            "| --- | --- | --- | --- | --- | --- |",
+        ]
+    )
+    for row in rows:
+        lines.append(
+            f"| {row['label']} | {row['feature_set_label']} | "
+            f"{row['cv_accuracy_mean']:.4f} | {row['cv_accuracy_std']:.4f} | "
+            f"{row['cv_f1_mean']:.4f} | {row['cv_f1_std']:.4f} |"
+        )
+    lines.extend(
+        [
+            "",
+            "## Holdout results",
+            "",
+            "| Model | Feature set | Accuracy | Precision | Recall | F1 | ROC AUC |",
+            "| --- | --- | --- | --- | --- | --- | --- |",
+        ]
+    )
+    for row in rows:
+        holdout = row["holdout"]
+        lines.append(
+            f"| {row['label']} | {row['feature_set_label']} | "
+            f"{holdout['accuracy']:.4f} | {holdout['precision']:.4f} | "
+            f"{holdout['recall']:.4f} | {holdout['f1']:.4f} | "
+            f"{holdout['roc_auc']:.4f} |"
+        )
+    lines.extend(
+        [
+            "",
+            "## Deltas relative to the full engineered pipeline",
+            "",
+            "| Model | Feature set | Delta CV Acc | Delta Holdout Acc | Delta Holdout F1 |",
+            "| --- | --- | --- | --- | --- |",
+        ]
+    )
+    for row in rows:
+        delta = row["delta_vs_full"]
+        lines.append(
+            f"| {row['label']} | {row['feature_set_label']} | "
+            f"{_signed(delta['cv_accuracy'])} | "
+            f"{_signed(delta['holdout_accuracy'])} | "
+            f"{_signed(delta['holdout_f1'])} |"
+        )
+    lines.extend(
+        [
+            "",
+            "## Highlights",
+            "",
+        ]
+    )
+    for model_name, model_label in MODEL_SPECS:
+        model_rows = [row for row in rows if row["model"] == model_name]
+        by_set = {row["feature_set"]: row for row in model_rows}
+        baseline = by_set["baseline_4_features"]
+        full = by_set["full_engineered"]
+        lines.append(
+            f"- **{model_label}**: moving from the 4-feature baseline to the full "
+            f"engineered pipeline changes CV accuracy by "
+            f"{_signed(_round_value(full['cv_accuracy_mean'] - baseline['cv_accuracy_mean']))} "
+            f"and holdout accuracy by "
+            f"{_signed(_round_value(full['holdout']['accuracy'] - baseline['holdout']['accuracy']))} "
+            f"(holdout F1 "
+            f"{_signed(_round_value(full['holdout']['f1'] - baseline['holdout']['f1']))})."
+        )
+        drop_rows = [
+            row
+            for row in model_rows
+            if row["feature_set"] not in ("baseline_4_features", "full_engineered")
+        ]
+        if drop_rows:
+            worst = min(drop_rows, key=lambda row: row["delta_vs_full"]["cv_accuracy"])
+            smallest = max(
+                drop_rows, key=lambda row: row["delta_vs_full"]["cv_accuracy"]
+            )
+            lines.append(
+                f"  The largest CV accuracy decrease among drop-one variants is for "
+                f"**{worst['feature_set_label']}** "
+                f"({_signed(worst['delta_vs_full']['cv_accuracy'])} vs full); the "
+                f"smallest CV change is for **{smallest['feature_set_label']}** "
+                f"({_signed(smallest['delta_vs_full']['cv_accuracy'])})."
+            )
+    lines.extend(
+        [
+            "",
+            "## Caveats",
+            "",
+            "- Differences are measured on one stratified 179-row test split, so "
+            "small holdout deltas (a few passengers) are sensitive to split noise; "
+            "cross-validation deltas are more stable.",
+            "- Dropping `FamilySize` and `IsAlone` retains `FarePerPerson`, which is "
+            "still computed from the family size; the ablation tests model inputs, "
+            "not removal of the underlying arithmetic.",
+            "- The full engineered set improves logistic regression clearly on "
+            "both CV and holdout accuracy, whereas random forest changes are "
+            "smaller and mixed between CV and the single holdout split.",
+            "",
+        ]
+    )
+    _write_text(path, "\n".join(lines))
+
+
+def run_ablation() -> dict:
+    """Evaluate every model/feature-set combination and write reports."""
     warnings.filterwarnings(
         "ignore",
         category=FutureWarning,
@@ -232,6 +410,7 @@ def main() -> None:
     splitter = StratifiedKFold(n_splits=CV, shuffle=True, random_state=RANDOM_STATE)
     rows = []
     for model_name, label in MODEL_SPECS:
+        model_rows = []
         for feature_set in FEATURE_SETS:
             row = evaluate_feature_set(
                 model_name,
@@ -243,14 +422,51 @@ def main() -> None:
                 y_test,
                 splitter,
             )
-            rows.append(row)
-            print(
-                f"{label:<22} {feature_set['name']:<20} "
-                f"cv_acc={row['cv_accuracy_mean']:.4f} "
-                f"holdout_acc={row['holdout']['accuracy']:.4f} "
-                f"holdout_f1={row['holdout']['f1']:.4f}"
-            )
-    print(f"Evaluated {len(rows)} model/feature-set combinations")
+            model_rows.append(row)
+        full = next(
+            row for row in model_rows if row["feature_set"] == "full_engineered"
+        )
+        for row in model_rows:
+            row["delta_vs_full"] = _delta_row(row, full)
+        rows.extend(model_rows)
+
+    payload = {
+        "config": {
+            "total_rows": int(len(df)),
+            "train_rows": int(len(X_train)),
+            "test_rows": int(len(X_test)),
+            "test_size": TEST_SIZE,
+            "random_state": RANDOM_STATE,
+            "cv": CV,
+            "feature_sets": [
+                {
+                    "name": feature_set["name"],
+                    "label": feature_set["label"],
+                    "engineered": feature_set["engineered"],
+                    "numeric": list(feature_set["numeric"]),
+                    "categorical": list(feature_set["categorical"]),
+                }
+                for feature_set in FEATURE_SETS
+            ],
+            "models": [name for name, _ in MODEL_SPECS],
+        },
+        "results": rows,
+    }
+    _write_text(JSON_PATH, json.dumps(payload, indent=2, sort_keys=True) + "\n")
+    write_ablation_report(payload, MARKDOWN_PATH)
+    return payload
+
+
+def main() -> None:
+    payload = run_ablation()
+    for row in payload["results"]:
+        print(
+            f"{row['label']:<22} {row['feature_set']:<26} "
+            f"cv_acc={row['cv_accuracy_mean']:.4f} "
+            f"holdout_acc={row['holdout']['accuracy']:.4f} "
+            f"holdout_f1={row['holdout']['f1']:.4f}"
+        )
+    print(f"Wrote {JSON_PATH.relative_to(ROOT)} and {MARKDOWN_PATH.relative_to(ROOT)}")
 
 
 if __name__ == "__main__":
