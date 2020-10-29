@@ -66,9 +66,9 @@ Numeric features are median-imputed and standardised; categorical features are m
 ## Highlights
 
 - **Logistic Regression**: moving from the 4-feature baseline to the full engineered pipeline changes CV accuracy by +0.0281 and holdout accuracy by +0.0503 (holdout F1 +0.0699).
-  The largest CV accuracy decrease among drop-one variants is for **Drop Title** (-0.0239 vs full); the smallest CV change is for **Drop FarePerPerson** (-0.0015).
+  The largest CV accuracy decrease among drop-one variants is for **Drop Title** (-0.0239 vs full); the variant closest to the full pipeline on CV accuracy is **Drop FarePerPerson** (-0.0015).
 - **Random Forest**: moving from the 4-feature baseline to the full engineered pipeline changes CV accuracy by -0.0056 and holdout accuracy by +0.0112 (holdout F1 +0.0288).
-  The largest CV accuracy decrease among drop-one variants is for **Drop FarePerPerson** (+0.0013 vs full); the smallest CV change is for **Drop FamilySize + IsAlone** (+0.0028).
+  No drop-one variant lowers CV accuracy below the full pipeline; the lowest CV delta is for **Drop FarePerPerson** (+0.0013 vs full); the variant closest to the full pipeline on CV accuracy is **Drop FarePerPerson** (+0.0013).
 
 ## Caveats
 

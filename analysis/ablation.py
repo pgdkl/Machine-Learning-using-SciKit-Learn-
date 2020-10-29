@@ -361,16 +361,31 @@ def write_ablation_report(payload: dict, path: Path) -> None:
             if row["feature_set"] not in ("baseline_4_features", "full_engineered")
         ]
         if drop_rows:
-            worst = min(drop_rows, key=lambda row: row["delta_vs_full"]["cv_accuracy"])
-            smallest = max(
-                drop_rows, key=lambda row: row["delta_vs_full"]["cv_accuracy"]
+            lowest = min(drop_rows, key=lambda row: row["delta_vs_full"]["cv_accuracy"])
+            closest = min(
+                drop_rows,
+                key=lambda row: (
+                    abs(row["delta_vs_full"]["cv_accuracy"]),
+                    row["feature_set_label"],
+                ),
             )
+            if lowest["delta_vs_full"]["cv_accuracy"] < 0:
+                lead = (
+                    "The largest CV accuracy decrease among drop-one variants is "
+                    f"for **{lowest['feature_set_label']}** "
+                    f"({_signed(lowest['delta_vs_full']['cv_accuracy'])} vs full);"
+                )
+            else:
+                lead = (
+                    "No drop-one variant lowers CV accuracy below the full "
+                    "pipeline; the lowest CV delta is for "
+                    f"**{lowest['feature_set_label']}** "
+                    f"({_signed(lowest['delta_vs_full']['cv_accuracy'])} vs full);"
+                )
             lines.append(
-                f"  The largest CV accuracy decrease among drop-one variants is for "
-                f"**{worst['feature_set_label']}** "
-                f"({_signed(worst['delta_vs_full']['cv_accuracy'])} vs full); the "
-                f"smallest CV change is for **{smallest['feature_set_label']}** "
-                f"({_signed(smallest['delta_vs_full']['cv_accuracy'])})."
+                f"  {lead} the variant closest to the full pipeline on CV accuracy "
+                f"is **{closest['feature_set_label']}** "
+                f"({_signed(closest['delta_vs_full']['cv_accuracy'])})."
             )
     lines.extend(
         [
