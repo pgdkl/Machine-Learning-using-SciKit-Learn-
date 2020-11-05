@@ -1,0 +1,64 @@
+{
+  "config": {
+    "cv": 5,
+    "label": "Random Forest",
+    "model": "random_forest",
+    "random_state": 42,
+    "scoring": "accuracy",
+    "total_rows": 891,
+    "train_fractions": [
+      0.2,
+      0.4,
+      0.6,
+      0.8,
+      1.0
+    ]
+  },
+  "curve": [
+    {
+      "cv_score_mean": 0.8069,
+      "cv_score_std": 0.0244,
+      "requested_fraction": 0.2,
+      "train_cv_gap": 0.0663,
+      "train_rows": 142,
+      "train_score_mean": 0.8732,
+      "train_score_std": 0.0045
+    },
+    {
+      "cv_score_mean": 0.8215,
+      "cv_score_std": 0.0224,
+      "requested_fraction": 0.4,
+      "train_cv_gap": 0.0517,
+      "train_rows": 284,
+      "train_score_mean": 0.8732,
+      "train_score_std": 0.0039
+    },
+    {
+      "cv_score_mean": 0.8305,
+      "cv_score_std": 0.0121,
+      "requested_fraction": 0.6,
+      "train_cv_gap": 0.05,
+      "train_rows": 427,
+      "train_score_mean": 0.8806,
+      "train_score_std": 0.0055
+    },
+    {
+      "cv_score_mean": 0.8417,
+      "cv_score_std": 0.0103,
+      "requested_fraction": 0.8,
+      "train_cv_gap": 0.0475,
+      "train_rows": 569,
+      "train_score_mean": 0.8893,
+      "train_score_std": 0.0025
+    },
+    {
+      "cv_score_mean": 0.8429,
+      "cv_score_std": 0.013,
+      "requested_fraction": 1.0,
+      "train_cv_gap": 0.047,
+      "train_rows": 712,
+      "train_score_mean": 0.8899,
+      "train_score_std": 0.0029
+    }
+  ]
+}
