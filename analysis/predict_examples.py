@@ -35,18 +35,65 @@ RANDOM_STATE = 42
 JSON_PATH = REPORTS_DIR / "example_predictions.json"
 MARKDOWN_PATH = REPORTS_DIR / "example_predictions.md"
 
+EXTRA_PASSENGERS = [
+    {
+        "profile": "Second-class woman",
+        "Pclass": 2,
+        "Sex": "female",
+        "Age": 30,
+        "SibSp": 0,
+        "Parch": 0,
+        "Fare": 13.0,
+        "Embarked": "S",
+    },
+    {
+        "profile": "Third-class girl with family",
+        "Pclass": 3,
+        "Sex": "female",
+        "Age": 7,
+        "SibSp": 1,
+        "Parch": 1,
+        "Fare": 15.75,
+        "Embarked": "S",
+    },
+    {
+        "profile": "Third-class young man",
+        "Pclass": 3,
+        "Sex": "male",
+        "Age": 20,
+        "SibSp": 0,
+        "Parch": 0,
+        "Fare": 7.25,
+        "Embarked": "S",
+    },
+    {
+        "profile": "First-class boy with parents",
+        "Pclass": 1,
+        "Sex": "male",
+        "Age": 7,
+        "SibSp": 1,
+        "Parch": 1,
+        "Fare": 120.0,
+        "Embarked": "C",
+        "Name": "Allison, Master. Hudson",
+    },
+]
+
 
 def predict_profiles() -> tuple[dict, list[dict]]:
-    """Train the final model and predict each built-in example passenger."""
+    """Train the final model and predict built-in and extra profiles."""
     training = train_final_model(model_name=MODEL_NAME, random_state=RANDOM_STATE)
     pipeline = training["pipeline"]
     records = []
-    for passenger in EXAMPLE_PASSENGERS:
+    sources = [
+        (passenger, "EXAMPLE_PASSENGERS") for passenger in EXAMPLE_PASSENGERS
+    ] + [(passenger, "extra_profiles") for passenger in EXTRA_PASSENGERS]
+    for passenger, source in sources:
         result = predict_passenger(pipeline, passenger)
         records.append(
             {
                 "profile": passenger["profile"],
-                "source": "EXAMPLE_PASSENGERS",
+                "source": source,
                 "Pclass": int(passenger["Pclass"]),
                 "Sex": passenger["Sex"],
                 "Age": passenger["Age"],
@@ -54,6 +101,7 @@ def predict_profiles() -> tuple[dict, list[dict]]:
                 "Parch": int(passenger["Parch"]),
                 "Fare": float(passenger["Fare"]),
                 "Embarked": passenger["Embarked"],
+                "Name": passenger.get("Name", ""),
                 "prediction": result["prediction"],
                 "label": result["label"],
                 "probability": result["probability"],
