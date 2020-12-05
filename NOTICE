@@ -1,0 +1,48 @@
+# NOTICE
+
+This project combines original coursework, a public educational dataset and open-source Python libraries. Please read this notice together with the repository's `README.md` and `docs/LIMITATIONS_AND_ETHICS.md`.
+
+## Original project and authorship
+
+- The original 2018 repository, `pgdkl/Machine-Learning-using-SciKit-Learn-`, contained `CS2500Project.ipynb`, `passengerdetails.csv` and a short `README.md` describing a data analysis of RMS Titanic passengers and a LinearSVC survival-prediction example.
+- The original notebook is titled **"Data analysis on passengers of RMS Titanic"** and is credited in its first cell to **Prasanga Dhakal** (student ID 201459542), prepared for the **CS2500** project in **2018**.
+- `CS2500Project.ipynb` and `passengerdetails.csv` are retained in this repository **unmodified** for history and reproducibility. Their inclusion here does not change their original authorship or terms.
+- The 2018 two-sentence README introduction is retained (lightly edited for clarity) at the top of the current `README.md`.
+- The package, CLI, test suite, analysis scripts, reports, new notebooks and documentation were added later (2018–2020 project evolution; package version `0.2.0`) to make the analysis reproducible, tested and reusable.
+
+## Passenger dataset
+
+- `passengerdetails.csv` is a widely circulated **public educational Titanic passenger dataset** (891 passengers, 12 columns: `PassengerId`, `Survived`, `Pclass`, `Name`, `Sex`, `Age`, `SibSp`, `Parch`, `Ticket`, `Fare`, `Cabin`, `Embarked`). It describes passengers of the RMS Titanic, which sank on 15 April 1912.
+- The dataset is a historical sample of 891 passengers (it excludes crew and many passengers) and is distinct from the complete 2,224-person passenger-and-crew manifest. Its structure matches the commonly used Titanic "train" subset distributed for educational machine-learning exercises.
+- **No license file or explicit licence statement for the CSV was included in the original 2018 repository.** This notice therefore does **not** assert a specific licence for the data. Before redistributing the CSV, publishing it separately, or using it beyond personal/educational study, **verify the terms of the original source** (e.g. the Kaggle "Titanic: Machine Learning from Disaster" competition rules and any upstream source such as the Encyclopedia Titanica / StatLib-derived records from which such educational copies originate) and comply with any applicable terms.
+- The data are provided "as is", without warranty of completeness or accuracy. They describe real deceased and surviving individuals; treat names and personal details with respect.
+
+## Generated reports, notebooks and derived outputs
+
+- Everything under `reports/` (EDA summaries, model comparison tables, tuning results, feature importance, ablation, learning curves, example predictions, figures and `key_findings.md`), the new notebooks under `notebooks/`, and any JSON/figures produced by `analysis/` scripts are **derived from `passengerdetails.csv`** using the open-source tools below.
+- Those derived outputs inherit the provenance caveats of the dataset. Numbers in `reports/` are produced by code in `analysis/` and `src/titanic/`; they depend on library versions and hardware timing, so small variations between environments are expected.
+- Saved model files (`*.joblib`), generated reports and notebook execution outputs are not required to be committed and should not be redistributed as if they were the raw data.
+
+## Third-party software
+
+This project depends on the following open-source Python libraries. The project does not vendor their source code; they are installed separately by users via `requirements.txt` / `requirements-dev.txt`. Each is distributed under its own licence, and the summaries below are provided for convenience only — consult the installed package metadata or project repository for the authoritative licence text.
+
+| Library | Role in this project | Declared requirement | Licence (per upstream project) |
+| ------- | -------------------- | -------------------- | ------------------------------ |
+| **pandas** | CSV loading, data validation, summary tables, feature engineering | `pandas>=1.5` | BSD 3-Clause |
+| **NumPy** | Numerical arrays, metrics inputs/outputs | `numpy>=1.23` | BSD 3-Clause |
+| **scikit-learn** | Pipelines, preprocessing, estimators, metrics, cross-validation, grid search | `scikit-learn>=1.2` | BSD 3-Clause |
+| **joblib** | Persisting and loading fitted pipelines (`*.joblib`) | `joblib>=1.2` | BSD 3-Clause |
+| **pytest** (dev) | Running the test suite | `pytest>=7.0` | MIT |
+| **nbformat** (dev) | Validating the original notebook JSON in tests | `nbformat>=5.0` | BSD 3-Clause |
+
+- The original 2018 notebook additionally imported **matplotlib** and used Jupyter/IPython magic commands (`%matplotlib inline`); those are part of the historical notebook environment and are not required by the current package or test suite. matplotlib is distributed under a PSF-based/BSD-compatible licence (see its upstream project for details).
+- The EDA and experiment scripts may use only the declared dependencies (`pandas`, `numpy`, `scikit-learn`, `joblib`, and the standard library) so the project runs offline with `requirements-dev.txt`. The new notebooks, if they import `matplotlib` for display, rely on the user's Jupyter environment for that optional plotting dependency.
+
+## Historical context
+
+RMS Titanic was a real maritime disaster with significant loss of life. The dataset records what happened to passengers aboard; this project uses it only as a small, well-known teaching example of data analysis and supervised classification. Nothing in this repository is intended to model, predict or advise on real-world survival, risk, insurance, medical or safety decisions. See `docs/LIMITATIONS_AND_ETHICS.md` for details.
+
+## Questions or corrections
+
+If you believe any credit is missing or inaccurate, or you have authoritative information about the dataset's original licence or provenance, please open an issue so this notice can be corrected.
